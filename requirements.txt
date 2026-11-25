@@ -1,0 +1,27 @@
+# The packages the code imports, pinned to the versions in use. All were the newest releases on
+# 2026-11-12 (Python 3.12). Pick the PyTorch build for the machine with the extra index:
+#   NVIDIA GPU (CUDA 13.2):  pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cu132
+#   no GPU:                  pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+# then: pip install -e . --no-deps
+# If pip keeps a CPU build that is already installed, force the GPU one:
+#   pip install --force-reinstall --no-deps torch==2.15.0+cu132 torchvision==0.29.2+cu132 --index-url https://download.pytorch.org/whl/cu132
+torch==2.15.0
+torchvision==0.29.2
+albumentations==2.0.8
+opencv-python-headless==5.0.0.93
+numpy==2.5.4
+pandas==3.1.1
+scipy==1.18.1
+pyyaml==6.0.3
+matplotlib==3.11.2
+pytest==9.2.0
+scikit-learn==1.9.1            # tests only: reference AUC values
+
+# Data preparation only (downloads, near-duplicate search); not needed to train or evaluate.
+timm==1.0.31                   # image similarity for the duplicate search (data/dedup.py)
+imagehash==4.3.2
+pillow==13.0.0
+tqdm==4.70.1
+requests==2.34.2
+openpyxl==3.1.5                # reading MCR-SL's spreadsheets (data/external.py)
+# redivis                      # only for data/download_midas.py; install it when needed

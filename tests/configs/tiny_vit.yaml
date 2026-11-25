@@ -1,0 +1,34 @@
+# Test-only: a 4-block ViT with random weights that the unit and pipeline tests train in seconds
+# on the CPU. Not a model of this project.
+extends: ../../configs/data.yaml
+name: tiny
+seed: 0
+runs_dir: runs
+results_dir: results
+data:
+  label_col: label_cancer
+  train_splits: [train]
+  val_splits: [val]
+  extra_train: []
+  img_size: 64
+  resize_short: 72
+model:
+  arch: panderm_tiny
+  weights: none
+  drop: 0.3
+train:
+  epochs: 3
+  warmup_epochs: 1
+  patience: 2
+  lr: 1.0e-3
+  weight_decay: 0.05
+  label_smoothing: 0.1
+  class_weighting: balanced
+  sampling: none
+  select_metric: auc
+  batch_size: 16
+  num_workers: 0
+  amp: false
+eval:
+  splits: [val, test, ak_side, midas_val]
+  tta: false

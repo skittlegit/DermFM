@@ -1,0 +1,45 @@
+# Paths and dataset layouts. Every path is relative to the repo root unless noted.
+data_root: data/raw            # raw downloads; image paths in the manifest are relative to this
+manifest: data/manifest.csv
+label_map: data/label_map.csv
+groups: data/groups.csv
+splits_dir: data/splits
+cache_dir: data/cache          # preprocessed-image cache, keyed by preprocessing settings
+
+datasets:
+  fitzpatrick17k:
+    csv: fitzpatrick17k/fitzpatrick17k.csv
+    image_dir: fitzpatrick17k/images          # <md5hash>.jpg: the full set from the authors
+  pad_ufes_20:
+    csv: pad_ufes_20/metadata.csv
+    image_dir: pad_ufes_20/images             # merge imgs_part_1..3 into this folder
+  ddi:
+    csv: ddi/ddi_metadata.csv
+    image_dir: ddi/images
+  dermacon_in:
+    # Harvard Dataverse doi:10.7910/DVN/W7OUZM (CC BY-NC-SA 4.0). Skin_Metadata.tab saved as CSV.
+    csv: dermacon_in/Skin_Metadata.csv
+    image_dir: dermacon_in/DATASET
+    columns:
+      image: Image_name
+      diagnosis: Disease_label
+      fst: Fitzpatrick          # "FST 1".."FST 6" / "N/A"
+      patient_id: Subject_ID
+      site: Body_part
+      quality: Quality          # "No, the quality is insufficient for diagnosis" -> excluded
+  midas:
+    # MRA-MIDAS (Stanford AIMI, Redivis; approval needed). python -m skincancer.data.download_midas
+    csv: midas/release_midas.csv
+    files: midas/clinical_files.csv
+    image_dir: midas/images
+
+splits:
+  seed: 2026                   # split seed; independent of training seeds
+  fractions: [0.70, 0.15, 0.15]   # train / val / test, by group, stratified by type of lesion x dataset
+  midas: [0.40, 0.30, 0.30]       # midas_train / midas_val / midas_test, by patient, stratified by type of lesion
+  ddi: [0.50, 0.50]               # ddi_train / ddi_hold (test only), by group, stratified by cancer x skin type
+  ddi_val: [0.50, 0.50]           # that ddi_train split again into ddi_train / ddi_val, the same way
+
+dedup:                         # calibrated by eye on real pairs
+  phash_max_distance: 2        # Hamming distance on 64-bit pHash; >=4 collides on unrelated lesions
+  embed_min_cosine: 0.90       # ImageNet EfficientNet-B0 embedding; >=0.90 was always the same lesion

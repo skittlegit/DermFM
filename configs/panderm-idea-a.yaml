@@ -1,0 +1,16 @@
+# Idea PA (DECISIONS.md, section 9): the base model with PanDerm's own fine-tuning recipe
+# (github.com/SiyuanYan1/PanDerm, finetune_train.sh): batch 128 (4 x 32 accumulated), lr 5e-4,
+# layer decay 0.65, 50 epochs with 10 of warm-up, drop path 0.2, mixup 0.8 / CutMix 1.0.
+extends: panderm.yaml
+name: panderm-idea-a
+model:
+  drop_path: 0.2
+train:
+  epochs: 50
+  warmup_epochs: 10
+  head_epochs: 0
+  lr: 5.0e-4
+  layer_decay: 0.65
+  grad_accum: 4
+  patience: 0
+  mix: {mixup: 0.8, cutmix: 1.0, prob: 1.0}
