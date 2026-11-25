@@ -1,0 +1,48 @@
+# PanDerm, the base model (DECISIONS.md, sections 4 to 6):
+# DermFM-Zero's vision encoder (PanDerm's ViT-L/16 trained further on dermatology image-text pairs;
+# Yan et al. 2026, hf redlessone/DermFM-Zero, gated, CC BY-NC-ND 4.0; data/weights/dermfm_zero/,
+# never redistributed), fine-tuned: the head alone for 3 epochs, then every layer with a learning
+# rate that shrinks towards the input. Every idea starts here; the first one kept
+# becomes checkpoint 1 (panderm-c1).
+extends: data.yaml
+name: panderm                  # runs go to runs/<name>/s<seed>/ (skincancer/paths.py)
+seed: 0
+runs_dir: runs
+results_dir: results
+
+data:
+  label_col: label_cancer      # not_cancer / cancer
+  train_splits: [train, midas_train, ddi_train]
+  val_splits: [val]            # picks the epoch and stops training; never a test split
+  extra_train: [milk10k]       # training-only extra sets from data/extra/
+  img_size: 224
+  resize_short: 256            # evaluation: shorter side to 256, centre crop 224
+  norm: half                   # DermFM-Zero's normalisation (mean and std 0.5)
+
+model:
+  arch: panderm_large          # ViT-L/16, 24 blocks
+  weights: dermfm_zero
+  drop: 0.3                    # dropout before the linear head
+  grad_checkpointing: true     # fits batch 32 in 8 GB
+
+train:
+  epochs: 23                   # 3 for the head alone, then up to 20
+  head_epochs: 3
+  head_lr: 1.0e-3
+  warmup_epochs: 2
+  patience: 4                  # stop 4 epochs after the best
+  lr: 1.0e-4                   # the top of the network; each block below at 0.86 times the one above
+  layer_decay: 0.86
+  weight_decay: 0.05
+  label_smoothing: 0.1
+  class_weighting: none        # the sampling below already balances the classes
+  sampling: source_class       # cancer and not cancer drawn equally often inside each dataset
+  select_metric: source_auc
+  batch_size: 32
+  num_workers: 8
+  amp: true
+
+eval:
+  splits: [val, test, ak_side, midas_val, ddi_val]
+  tta: true
+  op_splits: [midas_val, ddi_val]   # the 90%-sensitivity threshold: sets DermFM-Zero never saw (section 6)
