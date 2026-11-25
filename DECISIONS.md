@@ -131,13 +131,15 @@ Each idea gets a letter (PA, PB, …), a config `configs/panderm-idea-<letter>.y
 
 **Names:** one name per model, the same for its config, run folder and result folder: `panderm` (the base), `panderm-c<n>` (checkpoints), `panderm-idea-<letter>` (ideas).
 
-## 9. Idea PA: PanDerm's own fine-tuning recipe (25 Nov 2026)
+## 9. Idea PB: PanDerm's own fine-tuning recipe (25 Nov 2026; was PA)
 
 **Decided by the user** (25 Nov): this recipe is to run on DermFM-Zero. Written before training.
 
-**What changes** (`configs/panderm-idea-a.yaml`): the recipe of PanDerm's authors (github.com/SiyuanYan1/PanDerm, `finetune_train.sh`) on the base model's data.
+**Renamed PB on 25 Nov, before it trained:** the user asked for the epochs question (section 10) first, and it took the letter PA.
 
-| Setting | Base model | Idea PA |
+**What changes** (`configs/panderm-idea-b.yaml`): the recipe of PanDerm's authors (github.com/SiyuanYan1/PanDerm, `finetune_train.sh`) on the base model's data.
+
+| Setting | Base model | Idea PB |
 | --- | --- | --- |
 | Batch | 32 | 128 (4 batches of 32 accumulated) |
 | Learning rate, top | 1e-4 | 5e-4 |
@@ -151,3 +153,16 @@ Each idea gets a letter (PA, PB, …), a config `configs/panderm-idea-<letter>.y
 - **Judged by section 8** against `panderm`.
 - **Cost:** about 8 hours a seed.
 - **Expectation:** uncertain. Mixing and long training suit their larger benchmarks; we have about 18,000 photos.
+
+## 10. Idea PA: all 23 epochs, no early stopping (25 Nov 2026)
+
+**Asked for by the user** (25 Nov): does the base model get better with more epochs? Written before training.
+
+**Why it is a question.** The base model's `val` score peaks at epoch 3 to 6 (just after the head-only epochs), and early stopping ends training 4 epochs later, at epoch 8 to 11 of 23. But `val` is mostly Fitzpatrick17k, which DermFM-Zero saw in pretraining, and its score is saturated (0.988). Early stopping on it may stop too early for the hospitals the model never saw.
+
+**What changes** (`configs/panderm-idea-a.yaml`): early stopping off; all 23 epochs run (3 head-only, then 20 with the cosine schedule down to zero); the **final** weights are kept (`train.keep: last`), not the best `val` epoch. Nothing else changes.
+
+**Watched, not used:** every epoch also records the AUC on `midas_val` and `ddi_val` in `history.csv` (`eval.watch_splits`). They never pick the epoch or stop training. They show how the never-seen hospitals move with more training.
+
+**Order.** One seed first (about 4 hours; the user's choice). Its curve decides whether seeds 1 and 2 run. With one seed there is no step 1 verdict and no test set is scored. With three, it is judged by section 8 against `panderm`.
+

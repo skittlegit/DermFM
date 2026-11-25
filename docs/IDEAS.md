@@ -4,7 +4,8 @@ Every idea, by letter, in the order it was run. Each starts from the base model 
 
 | Idea | What | Status |
 | --- | --- | --- |
-| PA | PanDerm's own fine-tuning recipe: batch 128, lr 5e-4, layer decay 0.65, 50 epochs, drop path 0.2, mixup/CutMix | Queued (25 Nov 2026); DECISIONS.md, section 9 |
+| PA | All 23 epochs, no early stopping, final weights kept: does more training help on the hospitals never seen? | Seed 0 queued (25 Nov 2026); DECISIONS.md, section 10 |
+| PB | PanDerm's own fine-tuning recipe: batch 128, lr 5e-4, layer decay 0.65, 50 epochs, drop path 0.2, mixup/CutMix | Waiting (was PA); DECISIONS.md, section 9 |
 
 ## How to read the scores
 
