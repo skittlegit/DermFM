@@ -87,6 +87,18 @@ An idea, in two steps (DECISIONS.md, section 8):
 
 A kept idea becomes the next checkpoint: `python scripts/adopt_checkpoint.py panderm-idea-a panderm-c1 "<why>"` renames it everywhere and copies its weights to `checkpoints/`.
 
+The queue does both steps for several ideas in a row, detached from the terminal, and logs to `runs/queue.log`:
+
+```bash
+bash scripts/queue.sh start a b               # panderm-idea-a, then -b: step 1, its rule, step 2 if passed
+bash scripts/queue.sh start b@panderm-c1      # against another reference (letter[@reference][:rule])
+bash scripts/queue.sh start --wait a          # start once the SkinNet repository's queue has finished
+bash scripts/queue.sh status                  # which seed and epoch, time left, the last results
+bash scripts/queue.sh stop                    # stop it now; the same start command carries on later
+```
+
+Finished seeds are skipped and a stopped seed resumes from its `last.pt`, so nothing is lost by stopping. The queue never adopts or deletes anything.
+
 `--set key=value` overrides any config field, for example `--set train.layer_decay=0.75 --set name=panderm_ld75`.
 
 ## Layout
@@ -104,7 +116,7 @@ src/skincancer/compare.py    paired comparison of two models on the same images
 src/skincancer/derive.py     seed averages and blends of finished models
 src/skincancer/soup.py       weight soups of finished models
 src/skincancer/data/         label map, manifest, dedup, splits, outside sets, Derm1M, dataset and augmentation
-scripts/                     run_idea.sh (step 1), step1_gate.py (its rule), step2.sh (test sets, once), adopt_checkpoint.py
+scripts/                     queue.sh (ideas in a row) and status.py, run_idea.sh (step 1), step1_gate.py (its rule), step2.sh (test sets, once), adopt_checkpoint.py
 tests/                       unit and pipeline tests; tests/configs/tiny_vit.yaml is their 4-block ViT
 archive/                     earlier models' docs, configs and test-set looks, kept as a record
 runs/<name>/s<seed>/         best.pt  config.yaml  history.csv  summary.json  preds/   (local)

@@ -94,11 +94,12 @@ class SkinDataset(Dataset):
         idx = {c: i for i, c in enumerate(classes or [])}
         labels = self.df[label_col] if label_col in self.df else pd.Series([None] * len(self.df))
         self.labels = np.array([idx.get(l, -1) for l in labels], dtype=np.int64)
+        self.ids = self.df["image_id"].astype(str).tolist()   # plain lists: a pandas row lookup per
+        self.paths = self.df["path"].astype(str).tolist()     # image costs more than it should
 
     def __len__(self) -> int:
         return len(self.df)
 
     def __getitem__(self, i: int):
-        row = self.df.iloc[i]
-        img = self.loader(row["image_id"], row["path"])
+        img = self.loader(self.ids[i], self.paths[i])
         return self.transform(image=img)["image"], torch.tensor(self.labels[i])
