@@ -138,7 +138,6 @@ src/skincancer/predict.py    scoring a finished run; the test-set ledger
 src/skincancer/evaluate.py   metrics with confidence intervals; the 90%-sensitivity operating point
 src/skincancer/compare.py    paired comparison of two models on the same images
 src/skincancer/derive.py     seed averages and blends of finished models
-src/skincancer/soup.py       weight soups of finished models
 src/skincancer/data/         label map, manifest, dedup, splits, outside sets, Derm1M, dataset and augmentation
 scripts/                     queue.sh (ideas in a row) and status.py, run_idea.sh (step 1), step1_gate.py (its rule), step2.sh (test sets, once), adopt_checkpoint.py
 tests/                       unit and pipeline tests; tests/configs/tiny_vit.yaml is their 4-block ViT

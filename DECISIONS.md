@@ -15,6 +15,7 @@ The rules this project runs by. The code enforces them. Changing a rule means ch
 - [9. Idea PB: PanDerm's own fine-tuning recipe (25 Nov 2026; was PA)](#9-idea-pb-panderms-own-fine-tuning-recipe-25-nov-2026-was-pa)
 - [10. Idea PA: all 23 epochs, no early stopping (25 Nov 2026)](#10-idea-pa-all-23-epochs-no-early-stopping-25-nov-2026)
 - [11. Discarded ideas' files deleted; the rule from now on (26 Nov 2026)](#11-discarded-ideas-files-deleted-the-rule-from-now-on-26-nov-2026)
+- [12. Code of deleted experiments removed (26 Nov 2026)](#12-code-of-deleted-experiments-removed-26-nov-2026)
 
 ## 1. The task and the labels
 
@@ -199,3 +200,13 @@ Seed 0 trained all 23 epochs (25 to 26 Nov, paused once and resumed from `last.p
 **Decided by the user (26 Nov).**
 - **Deleted:** idea PA's config (`configs/panderm-idea-a.yaml`, still in git history before this commit) and its run folder (1.2 GB), and the obsolete `runs/lane_queue.sh` of the first series. PA's result stays in section 10 and in [docs/IDEAS.md](docs/IDEAS.md).
 - **The rule from now on:** when an idea is discarded, its result is written up here and in `docs/IDEAS.md` and reported to the user. Once the user has seen it, its config, runs and results are deleted. Its ledger rows always stay.
+
+## 12. Code of deleted experiments removed (26 Nov 2026)
+
+**Decided by the user (26 Nov).** Code that only served deleted or discarded experiments is removed. No kept config uses any of it.
+- **`data.exclude_datasets`** in `train.py`: the leave-one-dataset-out option (SkinNet's DECISIONS.md, section 27). Its runs are deleted.
+- **`train.dataset_weight`** in `train.py` (`sample_weights`): the per-dataset sampling weight of SkinNet's idea R (SkinNet's section 21). Balanced drawing inside each dataset (`train.sampling: source_class`) stays. Its test keeps the balanced-drawing checks; only the `dataset_weight` checks are removed.
+- **The weight-soup tool** (`src/skincancer/soup.py`), its test and its line in the README's layout: PanDerm's weight soups. No kept model is a soup.
+- **The SCIN loaders** in `data/extra.py` (`scin_table`, `scin_rows`, `scin_download` and the `scin` choice of its command line): SkinNet's idea I (SkinNet's section 13). The SCIN photos stay on disk (`data/raw/scin`), and so does the local table `data/extra/scin.csv`.
+
+The code is in git history before this commit.

@@ -133,11 +133,6 @@ def test_sampling_weights_balance_classes_inside_each_dataset():
     assert cells["atlas"].tolist() == pytest.approx([50, 50]) and cells["phone"].tolist() == pytest.approx([10, 10])
     with pytest.raises(ValueError):
         sample_weights(df, "nope", "label_cancer")
-    df["w2"] = sample_weights(df, "source_class", "label_cancer", {"phone": 2})
-    share = df.groupby("dataset")["w2"].sum() / df["w2"].sum()
-    assert share["phone"] == pytest.approx(40 / 140)  # 20 photos counted twice against 100
-    with pytest.raises(ValueError, match="not in training"):
-        sample_weights(df, "source_class", "label_cancer", {"nope": 2})
 
 
 def test_source_auc_ignores_differences_between_datasets():
@@ -517,12 +512,4 @@ def test_blend_averages_two_models_and_guards_test_sets(tmp_path):
     make_blend(["panderm-a", "panderm-b"], "panderm-k", ["ddi_hold"], runs_dir, final=True, ledger=ledger)
     with pytest.raises(SystemExit):                                             # and is looked at once
         make_blend(["panderm-a", "panderm-b"], "panderm-k", ["ddi_hold"], runs_dir, final=True, ledger=ledger)
-
-
-def test_soup_average_keeps_integer_buffers():
-    from skincancer.soup import average
-    a = {"w": torch.tensor([1.0, 3.0]), "n": torch.tensor(5)}
-    b = {"w": torch.tensor([3.0, 5.0]), "n": torch.tensor(7)}
-    out = average([a, b])
-    assert torch.equal(out["w"], torch.tensor([2.0, 4.0])) and int(out["n"]) == 5   # integer buffers are copied
 
