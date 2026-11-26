@@ -5,10 +5,10 @@
 # logs to runs/queue.log and skips finished seeds: after a stop, the same command carries on,
 # and a stopped seed resumes from its last.pt. Nothing is deleted or adopted; that is the user's call.
 #
-#   bash scripts/queue.sh start a b             # <model>-idea-a, then -b, against the current checkpoint
-#   bash scripts/queue.sh start b@panderm-c1    # against another reference
+#   bash scripts/queue.sh start b c             # <model>-idea-b, then -c (example letters), against the current checkpoint
+#   bash scripts/queue.sh start c@panderm-c1    # against another reference
 #   bash scripts/queue.sh start b:unseen        # another step 1 rule: gain (default) | guard | unseen
-#   bash scripts/queue.sh start --wait a        # start once the other repository's queue has finished
+#   bash scripts/queue.sh start --wait b        # start once the other repository's queue has finished
 #   bash scripts/queue.sh status                # running or not, which seed and epoch, time left, last results
 #   bash scripts/queue.sh stop                  # stop this repository's queue and its training now
 # An item is letter[@reference][:rule][/seeds]. With /seeds (e.g. a/0) only those seeds train: a first

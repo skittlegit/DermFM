@@ -1,7 +1,7 @@
 """A model soup: one model whose weights are the average of several fine-tuned PanDerm models
 that started from the same pretrained weights (Wortsman et al., ICML 2022). One model at prediction time, not an ensemble of several.
 
-    python -m skincancer.soup --name panderm-idea-x --from panderm panderm-idea-a
+    python -m skincancer.soup --name panderm-idea-x --from panderm panderm-idea-b
 
 Greedy recipe: the ingredients (every seed of every listed model) are ranked by their own
 validation score; the best starts the soup, and each next one is kept only if the soup's

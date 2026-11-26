@@ -2,7 +2,7 @@
 # Step 1 for an idea: train its seeds, average them, and compare with the current checkpoint
 # on the validation sets only. Test-only sets are never touched here (scripts/step2.sh does that,
 # once an idea has passed step 1).
-#   PY=.venv/Scripts/python bash scripts/run_idea.sh a            # configs/panderm-idea-a.yaml
+#   PY=.venv/Scripts/python bash scripts/run_idea.sh b            # configs/panderm-idea-b.yaml
 #   REF=panderm-c1 PY=python bash scripts/run_idea.sh b   # against a later checkpoint
 # Safe to re-run: seeds with a finished summary.json are skipped.
 set -uo pipefail

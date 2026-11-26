@@ -14,6 +14,7 @@ The rules this project runs by. The code enforces them. Changing a rule means ch
 - [8. How an idea is run and judged](#8-how-an-idea-is-run-and-judged)
 - [9. Idea PB: PanDerm's own fine-tuning recipe (25 Nov 2026; was PA)](#9-idea-pb-panderms-own-fine-tuning-recipe-25-nov-2026-was-pa)
 - [10. Idea PA: all 23 epochs, no early stopping (25 Nov 2026)](#10-idea-pa-all-23-epochs-no-early-stopping-25-nov-2026)
+- [11. Discarded ideas' files deleted; the rule from now on (26 Nov 2026)](#11-discarded-ideas-files-deleted-the-rule-from-now-on-26-nov-2026)
 
 ## 1. The task and the labels
 

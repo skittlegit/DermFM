@@ -101,22 +101,22 @@ The label map, manifest, near-duplicate groups and splits are committed (`data/`
 python -m skincancer.train --config configs/panderm.yaml --seed 0     # one seed
 python -m skincancer.derive ensemble --exp panderm --splits val midas_val ddi_val
 python -m skincancer.evaluate --exp panderm                          # results/panderm/metrics.csv
-python -m skincancer.compare --a panderm --b panderm-idea-a --splits val midas_val ddi_val
+python -m skincancer.compare --a panderm --b panderm-idea-b --splits val midas_val ddi_val
 python -m skincancer.plot_history --exp panderm                      # results/panderm/curves.png
 ```
 
 An idea, in two steps (DECISIONS.md, section 8):
-1. **Step 1, validation sets only.** `bash scripts/run_idea.sh a` trains `configs/panderm-idea-a.yaml` (three seeds), averages them and compares with `panderm` on `val`, `midas_val` and `ddi_val`. Then `python scripts/step1_gate.py runs/panderm-idea-a/logs/compare_val.log` applies the rule.
-2. **Step 2, test sets, once.** `bash scripts/step2.sh panderm-idea-a` scores an idea that passed on every test-only set, records each look, and compares it with `panderm` there.
+1. **Step 1, validation sets only.** `bash scripts/run_idea.sh b` trains `configs/panderm-idea-b.yaml` (three seeds), averages them and compares with `panderm` on `val`, `midas_val` and `ddi_val`. Then `python scripts/step1_gate.py runs/panderm-idea-b/logs/compare_val.log` applies the rule.
+2. **Step 2, test sets, once.** `bash scripts/step2.sh panderm-idea-b` scores an idea that passed on every test-only set, records each look, and compares it with `panderm` there.
 
-A kept idea becomes the next checkpoint: `python scripts/adopt_checkpoint.py panderm-idea-a panderm-c1 "<why>"` renames it everywhere and copies its weights to `checkpoints/`.
+A kept idea becomes the next checkpoint: `python scripts/adopt_checkpoint.py panderm-idea-b panderm-c1 "<why>"` renames it everywhere and copies its weights to `checkpoints/`.
 
 The queue does both steps for several ideas in a row, detached from the terminal, and logs to `runs/queue.log`:
 
 ```bash
-bash scripts/queue.sh start a b               # panderm-idea-a, then -b: step 1, its rule, step 2 if passed
-bash scripts/queue.sh start b@panderm-c1      # against another reference (letter[@reference][:rule])
-bash scripts/queue.sh start --wait a          # start once the SkinNet repository's queue has finished
+bash scripts/queue.sh start b c               # panderm-idea-b, then -c (example letters): step 1, its rule, step 2 if passed
+bash scripts/queue.sh start c@panderm-c1      # against another reference (letter[@reference][:rule])
+bash scripts/queue.sh start --wait b          # start once the SkinNet repository's queue has finished
 bash scripts/queue.sh status                  # which seed and epoch, time left, the last results
 bash scripts/queue.sh stop                    # stop it now; the same start command carries on later
 ```
