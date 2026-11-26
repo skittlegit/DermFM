@@ -4,7 +4,7 @@ Every idea, by letter, in the order it was run. Each starts from the base model 
 
 | Idea | What | Status |
 | --- | --- | --- |
-| PA | All 23 epochs, no early stopping, final weights kept: does more training help on the hospitals never seen? | Seed 0 queued (25 Nov 2026); DECISIONS.md, section 10 |
+| PA | All 23 epochs, no early stopping, final weights kept: does more training help on the hospitals never seen? | Not kept (26 Nov 2026): seed 0 against the base's seed 0, `val` −0.010 and `midas_val` −0.059 (both supported), `ddi_val` +0.032; early stopping stays (the user's decision); DECISIONS.md, section 10 |
 | PB | PanDerm's own fine-tuning recipe: batch 128, lr 5e-4, layer decay 0.65, 50 epochs, drop path 0.2, mixup/CutMix | Waiting (was PA); DECISIONS.md, section 9 |
 
 ## How to read the scores

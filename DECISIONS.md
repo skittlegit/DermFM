@@ -166,3 +166,16 @@ Each idea gets a letter (PA, PB, …), a config `configs/panderm-idea-<letter>.y
 
 **Order.** One seed first (about 4 hours; the user's choice). Its curve decides whether seeds 1 and 2 run. With one seed there is no step 1 verdict and no test set is scored. With three, it is judged by section 8 against `panderm`.
 
+### Idea PA: the result (26 Nov 2026)
+
+Seed 0 trained all 23 epochs (25 to 26 Nov, paused once and resumed from `last.pt`). Against the base model's seed 0, on the same images (paired bootstrap, b minus a, 95% interval; seed 0 against seed 0, since an average of three seeds against one would not be fair to PA):
+
+| Split | `panderm` s0 | PA s0 | Difference |
+| --- | --- | --- | --- |
+| `val`, within-source AUC | 0.988 | 0.978 | −0.010 [−0.020, −0.001], supported |
+| `midas_val` | 0.875 | 0.816 | −0.059 [−0.106, −0.013], supported |
+| `ddi_val` (164 images) | 0.748 | 0.780 | +0.032 [−0.040, +0.102], not supported |
+
+**The curve** (`history.csv`, without test-time augmentation): `val` peaks at epoch 6 (0.990), the same epoch at which the base model's seed 0 stopped. `midas_val` swings by up to 0.04 between neighbouring epochs (0.839, 0.876, 0.836 at epochs 13 to 15) and ends at 0.806; only `ddi_val` drifts up, within its noise.
+
+**Decision (the user, 26 Nov):** PanDerm stays as it is, with early stopping on `val`. Seeds 1 and 2 are not run, and no test set was scored. A fixed 14 epochs (the `midas_val` peak) was considered and set aside: epoch 14 is a one-epoch spike between much lower ones, at its best it only ties the base model, a 14-epoch run's schedule would end somewhere else, and 14 was read off `midas_val`, so that set could not judge it.
