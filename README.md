@@ -10,6 +10,8 @@ The model trains on about 18,000 photos from five sources. It is tested on:
 
 This is a research prototype, not a diagnostic tool.
 
+**Team:** Ankita Vemavarapu, Aeleni Deepak Reddy and Ranganaini Sai Ruchir. **Supervisor:** Dr. Anjli Varghese.
+
 **Read [DECISIONS.md](DECISIONS.md) before changing anything.** It holds the rules for labels, splits, training, evaluation and how ideas are judged, and the code enforces them.
 
 ## The current model
@@ -23,17 +25,39 @@ This is a research prototype, not a diagnostic tool.
 | --- | --- | --- | --- | --- |
 | MIDAS test | 414 (241) | 0.863 [0.807, 0.907] | 11.2% | 35.8% |
 | DDI, held-out half | 328 (86) | 0.787 [0.726, 0.839] | 14.0% | 49.6% |
-| DermaCon-IN | 65 (19) | 0.898 [0.730, 1.000] | 15.8% | 10.9% |
+| DermaCon-IN tumours | 65 (19) | 0.898 [0.730, 1.000] | 15.8% | 10.9% |
+| HIBA (seen in pretraining) | 279 (227) | 0.955 [0.928, 0.977] | 9.7% | 13.5% |
 | MED-NODE | 169 (70) | 0.951 [0.918, 0.976] | 4.3% | 28.3% |
 | MCR-SL | 663 (80) | 0.901 [0.784, 0.985] | 30.0% | 1.0% |
 | Derm7pt | 958 (294) | 0.875 [0.851, 0.900] | 6.1% | 50.6% |
 | Asan and Hallym | 12,144 (3,982) | 0.950 [0.946, 0.953] | 3.9% | 28.0% |
 | ISIC 2019 | 4,995 (2,498) | 0.934 [0.928, 0.941] | 8.4% | 22.3% |
 
+Of DermaCon-IN's 5,379 everyday conditions, 17.0% are called cancer.
+
 **Images it has already seen.** DermFM-Zero's pretraining included Fitzpatrick17k, all of HIBA and part of ISIC 2019 (DECISIONS.md, section 3).
-- On our own `test` split (mostly Fitzpatrick17k) it scores 0.991. That score is optimistic, and decisions rest on the sets above.
+- On our own `test` split (mostly Fitzpatrick17k) it scores 0.991. That score is optimistic, and decisions rest on the other sets.
+- HIBA is in the table for completeness; it decides nothing.
 - ISIC 2019 counts in the table, but only its 2,857 unseen images decide anything (DECISIONS.md, section 8).
-- Of DermaCon-IN's everyday conditions, 17.0% are called cancer.
+
+**More epochs do not help** (idea PA, 26 Nov; DECISIONS.md, section 10). All 23 epochs, final weights kept, against the base model's early stopping: `val` −0.010 and `midas_val` −0.059, both supported, on one seed. Validation peaks at epoch 6, where early stopping already stops, so the base model keeps it.
+
+**Against SkinNet**, the project's other model: our own small CNN, trained from random weights on the same photos and splits (`skittlegit/SkinNet`, checkpoint 6). Paired on the same images, seed averages:
+
+| Set | SkinNet c6 | PanDerm | PanDerm − SkinNet [95% interval] |
+| --- | --- | --- | --- |
+| Our test split | 0.901 | 0.991 | +0.090 [+0.074, +0.108] |
+| MIDAS test | 0.734 | 0.863 | +0.130 [+0.072, +0.191] |
+| DDI, held-out half | 0.676 | 0.787 | +0.111 [+0.047, +0.180] |
+| DermaCon-IN tumours | 0.846 | 0.898 | +0.053 [−0.033, +0.141], not supported |
+| HIBA | 0.849 | 0.955 | +0.105 [+0.052, +0.164] |
+| MED-NODE | 0.823 | 0.951 | +0.128 [+0.069, +0.192] |
+| MCR-SL | 0.805 | 0.901 | +0.096 [−0.027, +0.189], not supported |
+| Derm7pt | 0.712 | 0.875 | +0.163 [+0.130, +0.197] |
+| Asan and Hallym | 0.793 | 0.950 | +0.157 [+0.148, +0.164] |
+| ISIC 2019 | 0.729 | 0.934 | +0.206 [+0.193, +0.218] |
+
+On the 2,857 ISIC 2019 images DermFM-Zero never saw, the gap is +0.173 [+0.156, +0.190]. PanDerm is ahead everywhere, by a supported amount on all but DermaCon-IN and MCR-SL (19 and 22 cancer lesions). The gap is largest on ISIC 2019's dermoscopy, Derm7pt and Asan.
 
 Where to read:
 - [docs/IDEAS.md](docs/IDEAS.md): every idea, kept and discarded.

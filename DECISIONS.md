@@ -2,6 +2,19 @@
 
 The rules this project runs by. The code enforces them. Changing a rule means changing it here, in the code, and re-running whatever it touches. New decisions are added as numbered sections at the end, written before the run they govern.
 
+**Contents**
+
+- [1. The task and the labels](#1-the-task-and-the-labels)
+- [2. The data and the splits](#2-the-data-and-the-splits)
+- [3. No leakage](#3-no-leakage)
+- [4. The model: DermFM-Zero](#4-the-model-dermfm-zero)
+- [5. Training: the base model](#5-training-the-base-model)
+- [6. Evaluation](#6-evaluation)
+- [7. The test-set ledger](#7-the-test-set-ledger)
+- [8. How an idea is run and judged](#8-how-an-idea-is-run-and-judged)
+- [9. Idea PB: PanDerm's own fine-tuning recipe (25 Nov 2026; was PA)](#9-idea-pb-panderms-own-fine-tuning-recipe-25-nov-2026-was-pa)
+- [10. Idea PA: all 23 epochs, no early stopping (25 Nov 2026)](#10-idea-pa-all-23-epochs-no-early-stopping-25-nov-2026)
+
 ## 1. The task and the labels
 
 **One task: skin cancer detection. Does this skin photo show a cancer?** Two classes, `cancer` and `not_cancer`.
