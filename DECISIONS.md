@@ -123,7 +123,7 @@ The base model is `panderm` (`configs/panderm.yaml`). Every idea starts from its
 
 - Test-only sets are never scored during training: `ddi_hold`, `midas_test`, `dermacon_test`, `dermacon_other`, `derm1m_test` and every `ext_*` set.
 - `predict --final` scores them, and `derive … --final` averages them. Each look is recorded in `runs/final_ledger.csv`, one row per run and set, and a second look is refused.
-- The ledger starts on 25 Nov 2026 with the base model's 40 rows. These test sets were also scored by earlier models (`archive/`), so they are not untouched.
+- The ledger starts on 25 Nov 2026 with the base model's 40 rows. These test sets were also scored by earlier models, so they are not untouched. That first series' decisions, docs, configs and ledger were in `archive/panderm-v1/` until 26 Nov 2026; they are in git history (commit `e9ec735`) and, on this machine, in `skincancer/backups/panderm-archive-v1/`.
 
 ## 8. How an idea is run and judged
 

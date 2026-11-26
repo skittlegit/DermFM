@@ -142,7 +142,6 @@ src/skincancer/soup.py       weight soups of finished models
 src/skincancer/data/         label map, manifest, dedup, splits, outside sets, Derm1M, dataset and augmentation
 scripts/                     queue.sh (ideas in a row) and status.py, run_idea.sh (step 1), step1_gate.py (its rule), step2.sh (test sets, once), adopt_checkpoint.py
 tests/                       unit and pipeline tests; tests/configs/tiny_vit.yaml is their 4-block ViT
-archive/                     earlier models' docs, configs and test-set looks, kept as a record
 runs/<name>/s<seed>/         best.pt  config.yaml  history.csv  summary.json  preds/   (local)
 runs/final_ledger.csv        one row per (run, test-only set) ever scored
 results/<name>/              metrics.csv: one row per set x subgroup x metric (local)
