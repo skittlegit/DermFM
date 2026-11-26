@@ -42,9 +42,9 @@ Of DermaCon-IN's 5,379 everyday conditions, 17.0% are called cancer.
 
 **More epochs do not help** (idea PA, 26 Nov; DECISIONS.md, section 10). All 23 epochs, final weights kept, against the base model's early stopping: `val` −0.010 and `midas_val` −0.059, both supported, on one seed. Validation peaks at epoch 6, where early stopping already stops, so the base model keeps it.
 
-**Against SkinNet**, the project's other model: our own small CNN, trained from random weights on the same photos and splits (`skittlegit/SkinNet`, checkpoint 6). Paired on the same images, seed averages:
+**Against SkinNet**, the project's other model: our own small CNN, trained from random weights on the same photos and splits (`skittlegit/SkinNet`, checkpoint 5). Paired on the same images, seed averages:
 
-| Set | SkinNet c6 | PanDerm | PanDerm − SkinNet [95% interval] |
+| Set | SkinNet c5 | PanDerm | PanDerm − SkinNet [95% interval] |
 | --- | --- | --- | --- |
 | Our test split | 0.901 | 0.991 | +0.090 [+0.074, +0.108] |
 | MIDAS test | 0.734 | 0.863 | +0.130 [+0.072, +0.191] |
