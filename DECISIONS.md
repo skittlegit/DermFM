@@ -140,7 +140,7 @@ Each idea gets a letter (PA, PB, …), a config `configs/panderm-idea-<letter>.y
    - Whether a kept idea becomes the next checkpoint is the user's decision.
    - The first becomes checkpoint 1 (`panderm-c1`), the next `panderm-c2`, and so on. `scripts/adopt_checkpoint.py` renames the idea everywhere (config, runs, results, ledger) and copies its weights to `checkpoints/`.
    - Later ideas are compared with the latest checkpoint.
-4. **Recording.** Ideas that are not kept are recorded in [docs/IDEAS.md](docs/IDEAS.md) and here. Nothing is deleted without the user's word.
+4. **Recording.** Ideas that are not kept are recorded in [docs/IDEAS.md](docs/IDEAS.md) and here, and their files are deleted once the user has seen the result (section 11).
 
 **Names:** one name per model, the same for its config, run folder and result folder: `panderm` (the base), `panderm-c<n>` (checkpoints), `panderm-idea-<letter>` (ideas).
 
@@ -192,3 +192,9 @@ Seed 0 trained all 23 epochs (25 to 26 Nov, paused once and resumed from `last.p
 **The curve** (`history.csv`, without test-time augmentation): `val` peaks at epoch 6 (0.990), the same epoch at which the base model's seed 0 stopped. `midas_val` swings by up to 0.04 between neighbouring epochs (0.839, 0.876, 0.836 at epochs 13 to 15) and ends at 0.806; only `ddi_val` drifts up, within its noise.
 
 **Decision (the user, 26 Nov):** PanDerm stays as it is, with early stopping on `val`. Seeds 1 and 2 are not run, and no test set was scored. A fixed 14 epochs (the `midas_val` peak) was considered and set aside: epoch 14 is a one-epoch spike between much lower ones, at its best it only ties the base model, a 14-epoch run's schedule would end somewhere else, and 14 was read off `midas_val`, so that set could not judge it.
+
+## 11. Discarded ideas' files deleted; the rule from now on (26 Nov 2026)
+
+**Decided by the user (26 Nov).**
+- **Deleted:** idea PA's config (`configs/panderm-idea-a.yaml`, still in git history before this commit) and its run folder (1.2 GB), and the obsolete `runs/lane_queue.sh` of the first series. PA's result stays in section 10 and in [docs/IDEAS.md](docs/IDEAS.md).
+- **The rule from now on:** when an idea is discarded, its result is written up here and in `docs/IDEAS.md` and reported to the user. Once the user has seen it, its config, runs and results are deleted. Its ledger rows always stay.
