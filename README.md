@@ -36,7 +36,7 @@ This is a research prototype, not a diagnostic tool.
   | Asan and Hallym | 12,144 (3,982) | 0.944 [0.939, 0.948] | 0.950 |
   | ISIC 2019 (2,138 seen in pretraining) | 4,995 (2,498) | 0.930 [0.923, 0.936] | 0.934 |
 
-  Against the old split on the same photos, the new one is clearly lower only on MED-NODE and Derm7pt, the two melanoma-against-mole sets: there, all three new seeds score below all three old ones. On the other outside sets the change is within the spread between single seeds (up to 0.05). Training fell from 18,186 to 14,924 photos; MILK10k's training melanomas went from 448 to 268 and its moles from 1,043 to 624.
+  Against the old split on the same photos, the new one is clearly lower only on MED-NODE and Derm7pt, the two melanoma-against-mole sets: there, all three new seeds score below all three old ones. On the other outside sets the change is within the spread between single seeds (up to 0.05). MIDAS and DDI have new test photos, so their scores above are not comparable with the old ones; on the new test photos neither model trained on (187 MIDAS, 104 DDI), the new split is better: MIDAS 0.816 against 0.789, DDI 0.773 against 0.737, with every new seed above every old one. Training fell from 18,186 to 14,924 photos; MILK10k's training melanomas went from 448 to 268 and its moles from 1,043 to 624.
 - **Next:** partial fine-tuning, ideas PA, PB and PC (only the top 2, 4 or 8 of 24 blocks train; section 11). The first idea kept becomes checkpoint 1.
 
 **Images it has already seen.** DermFM-Zero's pretraining included Fitzpatrick17k, all of HIBA and part of ISIC 2019 (DECISIONS.md, section 3). Scores on those are optimistic and decide nothing; for ISIC 2019, only its unseen images decide anything (section 8).
