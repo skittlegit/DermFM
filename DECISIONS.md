@@ -170,7 +170,7 @@ Each idea gets a letter (PA, PB, …), a config `configs/panderm-idea-<letter>.y
   - DermFM-Zero's pretraining saw none of MILK10k (none of its ISIC IDs are on the list of section 3), so `milk10k_test` is a deciding test set (section 8).
   - `milk10k_val` joins `val` for early stopping (`data.val_splits: [val, milk10k_val]`, within-source AUC). `val` alone is mostly Fitzpatrick17k, which DermFM-Zero saw, and its score was saturated (0.988 for the old base model).
   - In step 1 it is reported beside `val`, `midas_val` and `ddi_val`. It is a guard (`scripts/step1_gate.py`): it must not be lower by a supported amount, but it need not be higher.
-- **The outside sets** were checked again against the new training images (`python -m skincancer.data.external --recheck`): EXT_DUPS. Photos excluded before stay excluded, so each outside set keeps its photos or loses a few, and the outside sets are still the same photos as before.
+- **The outside sets** were checked again against the new training images (`python -m skincancer.data.external --recheck`): none of the 19,208 outside photos near-duplicates one of the new training images, so the six outside sets are exactly the same photos as before (the 43 excluded earlier stay excluded).
 - **What it costs.**
   - DDI's test part falls from 328 photos (86 cancers) to 133 (35): a DDI AUC now has a 95% interval of roughly ±0.08, and most differences there will not be supported. The user weighed this and chose the same ratio everywhere (27 Nov): "ddi matters but staying consistent with the split ratio is better".
   - Training loses 1,969 MILK10k photos and 1,637 Fitzpatrick17k photos. The Fitzpatrick17k loss matters little to PanDerm, which saw all of Fitzpatrick17k in pretraining.
