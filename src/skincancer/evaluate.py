@@ -30,6 +30,8 @@ EVAL_SETS = {
     "ddi_val": ("binary", []),                    # DDI validation, a quarter of DDI
     "midas_val": ("binary", ["label_fine"]),      # outside validation: never trained on, used to choose models
     "midas_test": ("binary", ["label_fine"]),     # biopsy-proven clinical photos, Stanford
+    "milk10k_val": ("binary", ["label_fine"]),    # MILK10k's validation fifth (DECISIONS.md, section 10)
+    "milk10k_test": ("binary", ["label_fine"]),   # MILK10k's test fifth, test only
     "dermacon_test": ("binary", ["label_fine"]),  # Indian tumours
     "ak_side": ("rates", []),                     # precancerous: neither class
     "dermacon_other": ("rates", []),              # Indian clinic images that are not cancer

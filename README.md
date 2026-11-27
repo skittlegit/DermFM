@@ -19,7 +19,24 @@ This is a research prototype, not a diagnostic tool.
 `panderm` (`configs/panderm.yaml`), the base model:
 - **Recipe:** DermFM-Zero, the head trained alone for 3 epochs, then every layer with a learning rate that shrinks towards the input. Three seeds, averaged, predicting on each image and its mirror images.
 - **Threshold:** its 90%-sensitivity threshold is fixed on `midas_val` and `ddi_val`.
-- **Splits:** every dataset trained on is split 60 / 20 / 20 into training, validation and test (27 Nov 2026; DECISIONS.md, section 10). The base model is being retrained on these splits, and its scores on every test set will be here.
+- **Splits:** every dataset trained on is split 60 / 20 / 20 into training, validation and test (27 Nov 2026; DECISIONS.md, section 10), 14,924 training photos.
+- **Scores** (AUC, `results/panderm/metrics.csv`; each test set scored once):
+
+  | Test set | Photos (cancers) | AUC [95% CI] | Old split, same photos |
+  |---|---|---|---|
+  | Our test split (seen in pretraining) | 3,591 (636) | 0.989 [0.984, 0.993] | – |
+  | MILK10k test | 981 (724) | 0.900 [0.876, 0.922] | – |
+  | MIDAS test | 277 (161) | 0.827 [0.748, 0.890] | – |
+  | DDI held out | 133 (35) | 0.778 [0.682, 0.873] | – |
+  | DermaCon-IN | 65 (19) | 0.855 [0.621, 0.998] | 0.898 |
+  | HIBA (seen in pretraining) | 279 (227) | 0.953 [0.927, 0.975] | 0.955 |
+  | MED-NODE | 169 (70) | 0.917 [0.869, 0.954] | 0.951 |
+  | MCR-SL | 663 (80) | 0.917 [0.810, 0.992] | 0.901 |
+  | Derm7pt | 958 (294) | 0.845 [0.817, 0.874] | 0.875 |
+  | Asan and Hallym | 12,144 (3,982) | 0.944 [0.939, 0.948] | 0.950 |
+  | ISIC 2019 (2,138 seen in pretraining) | 4,995 (2,498) | 0.930 [0.923, 0.936] | 0.934 |
+
+  Photo for photo (paired bootstrap), the new split is lower than the old one on MED-NODE, Derm7pt, Asan and Hallym and ISIC 2019 (also on its 2,857 unseen photos), higher on MCR-SL, and not clearly different on HIBA and DermaCon-IN. Training fell from 18,186 to 14,924 photos.
 - **Next:** partial fine-tuning, ideas PA, PB and PC (only the top 2, 4 or 8 of 24 blocks train; section 11). The first idea kept becomes checkpoint 1.
 
 **Images it has already seen.** DermFM-Zero's pretraining included Fitzpatrick17k, all of HIBA and part of ISIC 2019 (DECISIONS.md, section 3). Scores on those are optimistic and decide nothing; for ISIC 2019, only its unseen images decide anything (section 8).

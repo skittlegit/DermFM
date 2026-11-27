@@ -17,6 +17,12 @@ RUN=runs/$EXP   # skincancer/paths.py
 LOGS=$RUN/logs
 mkdir -p "$LOGS"
 export PYTHONUNBUFFERED=1
+PAUSE=runs/queue.pause   # while this file exists, the idea waits before training; delete it to carry on
+if [ -f "$PAUSE" ]; then
+  echo "[$(date +%H:%M)] paused before $EXP (delete $PAUSE to carry on)"
+  while [ -f "$PAUSE" ]; do sleep 30; done
+  echo "[$(date +%H:%M)] resumed: $EXP"
+fi
 
 for s in $SEEDS; do
   if [ -f "$RUN/s$s/summary.json" ]; then echo "[$(date +%H:%M)] $EXP seed $s already done"; continue; fi
