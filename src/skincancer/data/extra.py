@@ -461,9 +461,26 @@ def build(name: str, cfg: dict, check_duplicates: bool = True) -> pd.DataFrame:
     return df
 
 
-def load_extra(names: list[str], label_col: str, classes: list[str], extra_dir: Path = EXTRA_DIR) -> pd.DataFrame:
+EXTRA_SPLITS = Path("data/extra_splits.csv")   # this repository's 60 / 20 / 20 split of the extra sets
+
+
+def with_extra_splits(df: pd.DataFrame, splits: Path = EXTRA_SPLITS) -> pd.DataFrame:
+    """The rows of the shared extra tables with this repository's split (data/split_extra.py) in
+    place of theirs, for every image it lists; an image not listed keeps its table's split."""
+    if not Path(splits).exists():
+        return df
+    s = pd.read_csv(splits).set_index("image_id")["split"]
+    df = df.copy()
+    listed = df["image_id"].isin(s.index)
+    df.loc[listed, "split"] = df.loc[listed, "image_id"].map(s)
+    return df
+
+
+def load_extra(names: list[str], label_col: str, classes: list[str], extra_dir: Path = EXTRA_DIR,
+               splits: Path = EXTRA_SPLITS) -> pd.DataFrame:
     """Rows of the named extra sets that may be trained on."""
     df = pd.concat([pd.read_csv(Path(extra_dir) / f"{n}.csv") for n in names], ignore_index=True)
+    df = with_extra_splits(df, splits)
     return df[(df["split"] == EXTRA_SPLIT) & df[label_col].isin(classes)].reset_index(drop=True)
 
 

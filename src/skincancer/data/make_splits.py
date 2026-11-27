@@ -3,13 +3,13 @@
     python -m skincancer.data.make_splits
 
 Pools: main = every Fitzpatrick17k and PAD-UFES-20 image labelled cancer or not cancer,
-split into train / val / test; ak_side = actinic keratoses; ddi_test / dermacon_test /
-dermacon_other = test-only datasets; MIDAS is split by patient into midas_train (may be
-added to training), midas_val (never trained on; used to choose between models) and
-midas_test. DDI (DECISIONS.md, section 2) is split by near-duplicate group
-into ddi_train (may be added to training) and ddi_hold (test only), stratified by cancer x
-skin type; ddi_train is then split again, the same way, into ddi_train and
-ddi_val (never trained on by the ideas that use it; step 1), and ddi_hold is unchanged. A near-duplicate group that touches a test-only set loses its trainable members.
+split into train / val / test; ak_side = actinic keratoses; dermacon_test / dermacon_other =
+test-only; MIDAS is split by patient into midas_train, midas_val (never trained on; used to
+choose between models) and midas_test. DDI has no patient IDs and is split by near-duplicate
+group into ddi_train and ddi_hold (test only), stratified by cancer x skin type; ddi_train is
+then split again, the same way, into ddi_train and ddi_val. Every dataset trained on is split
+60 / 20 / 20 (configs/data.yaml, splits; DECISIONS.md, section 10). A near-duplicate group that
+touches a test-only set loses its trainable members.
 """
 from __future__ import annotations
 

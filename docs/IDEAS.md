@@ -2,10 +2,13 @@
 
 Every idea, by letter, in the order it was run. Each starts from the base model `panderm` (DermFM-Zero, fine-tuned), or from the latest checkpoint once there is one, and changes one thing. Its rule is written in [DECISIONS.md](../DECISIONS.md) before it runs. The first idea kept becomes checkpoint 1 (`panderm-c1`).
 
+Letters start again at PA on the 60 / 20 / 20 splits of 27 Nov 2026 (DECISIONS.md, sections 10 and 11). Every idea here is compared with the base model retrained on these splits. The ideas of the earlier splits are recorded outside the repository (DECISIONS.md, section 9).
+
 | Idea | What | Status |
 | --- | --- | --- |
-| PA | All 23 epochs, no early stopping, final weights kept: does more training help on the hospitals never seen? | Not kept (26 Nov 2026): seed 0 against the base's seed 0, `val` −0.010 and `midas_val` −0.059 (both supported), `ddi_val` +0.032; early stopping stays (the user's decision); DECISIONS.md, section 10 |
-| PB | PanDerm's own fine-tuning recipe: batch 128, lr 5e-4, layer decay 0.65, 50 epochs, drop path 0.2, mixup/CutMix | Waiting (was PA); DECISIONS.md, section 9 |
+| PA | Partial fine-tuning: only the top 2 of 24 blocks (with the final norm) and the head train | Queued (27 Nov 2026); DECISIONS.md, section 11 |
+| PB | Partial fine-tuning: the top 4 blocks | Queued; section 11 |
+| PC | Partial fine-tuning: the top 8 blocks | Queued; section 11 |
 
 ## How to read the scores
 

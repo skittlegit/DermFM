@@ -179,13 +179,45 @@ def build(cfg: dict, only: list[str] | None = None) -> pd.DataFrame:
     return ext
 
 
+def recheck(cfg: dict) -> pd.DataFrame:
+    """After a re-split (section 10): exclude every photo of the existing data/external.csv that
+    near-duplicates one of the new training images. Photos excluded before stay excluded, so each
+    set only loses photos; no row is rebuilt."""
+    ext = pd.read_csv(OUT, low_memory=False)
+    root = Path(cfg["data_root"])
+    manifest = pd.read_csv(cfg["manifest"], low_memory=False)
+    train = pd.concat([manifest[manifest["split"].isin(TRAIN_SPLITS)][["path"]],
+                       load_extra(["milk10k"], "label_cancer", ["not_cancer", "cancer"])[["path"]]], ignore_index=True)
+    live = ext.index[ext["split"] != "excluded"]
+    paths = [root / p for p in ext.loc[live, "path"]] + [root / p for p in train["path"]]
+    n = len(live)
+    dup = np.zeros(n, bool)
+    for i, j in hash_pairs(phash_ints(paths), cfg["dedup"]["phash_max_distance"]):
+        if i < n <= j:
+            dup[i] = True
+    for i, j in cosine_pairs(embed(paths), cfg["dedup"]["embed_min_cosine"]):
+        if i < n <= j:
+            dup[i] = True
+    ext.loc[live[dup], ["exclude_reason", "split"]] = ["dup_of_train", "excluded"]
+    print(f"{dup.sum()} more of {n} outside photos near-duplicate one of {len(train)} training images: excluded")
+    print(ext.loc[live[dup], "dataset"].value_counts().to_string())
+    return ext
+
+
 def main(argv=None):
     import argparse
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--add", nargs="+", help="build only these sets and add them to the existing data/external.csv, "
                                               "leaving the other sets' rows exactly as they were scored")
+    ap.add_argument("--recheck", action="store_true", help="after a re-split: exclude outside photos that "
+                                                           "near-duplicate a new training image, nothing rebuilt")
     a = ap.parse_args(argv)
     cfg = load_data_config("configs/data.yaml")
+    if a.recheck:
+        ext = recheck(cfg)
+        ext.to_csv(OUT, index=False)
+        print(pd.crosstab(ext["split"], ext["label_cancer"], margins=True).to_string())
+        return
     ext = build(cfg, only=a.add)
     if a.add and OUT.exists():
         old = pd.read_csv(OUT, low_memory=False)

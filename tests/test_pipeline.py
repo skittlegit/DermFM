@@ -62,7 +62,7 @@ def workdir(tmp_path_factory):
     pd.DataFrame(pad).to_csv(raw / "pad_ufes_20/metadata.csv", index=False)
 
     ddi = []
-    for i in range(40):
+    for i in range(80):   # enough for a 20% test part of at least 10 images
         cls = ["bcc", "mel", "benign", "benign"][i % 4]
         name = f"{i:06d}.png"
         _img(raw / f"ddi/images/{name}", cls, rng, skin=(90, 60, 45))
@@ -111,9 +111,9 @@ def test_pipeline(workdir, monkeypatch):
     main = m[m["split"].isin(["train", "val", "test"])]
     assert set(main["label_cancer"]) == {"cancer", "not_cancer"} and set(main["dataset"]) == {"fitzpatrick17k", "pad_ufes_20"}
     assert main["fst"].isna().any() and (main["fst"] >= 4).any()        # skin type plays no part in the split
-    assert 0.6 < (main["split"] == "train").mean() < 0.8
+    assert 0.5 < (main["split"] == "train").mean() < 0.7     # 60 / 20 / 20 (section 10)
     assert by_id.loc["f17k_dup1", "split"] == by_id.loc["f17k_h0001", "split"]   # duplicates stay together
-    assert set(m.loc[m["dataset"] == "ddi", "split"]) == {"ddi_train", "ddi_val", "ddi_hold"}   # quarter, quarter, half
+    assert set(m.loc[m["dataset"] == "ddi", "split"]) == {"ddi_train", "ddi_val", "ddi_hold"}   # 60 / 20 / 20
     assert set(m.loc[m["label_4class"] == "ak", "split"]) <= {"ak_side", "excluded"}
     make_splits.check_no_leakage(m)
     assert {p.stem for p in Path("data/splits").glob("*.csv")} == set(m["split"]) - {"excluded"}

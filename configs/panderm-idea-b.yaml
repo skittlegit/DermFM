@@ -1,16 +1,9 @@
-# Idea PB (DECISIONS.md, section 9; was PA until 25 Nov): the base model with PanDerm's own fine-tuning recipe
-# (github.com/SiyuanYan1/PanDerm, finetune_train.sh): batch 128 (4 x 32 accumulated), lr 5e-4,
-# layer decay 0.65, 50 epochs with 10 of warm-up, drop path 0.2, mixup 0.8 / CutMix 1.0.
+# Idea PB (DECISIONS.md, section 11): partial fine-tuning. The base model's recipe, but only
+# DermFM-Zero's top 4 of 24 blocks (with the final norm) and the head train; the patch embedding and
+# the 20 blocks below stay as pretrained. Gradient checkpointing off: with the lower blocks frozen
+# it is not needed to fit 8 GB, and it changes no number, only memory and time.
 extends: panderm.yaml
 name: panderm-idea-b
 model:
-  drop_path: 0.2
-train:
-  epochs: 50
-  warmup_epochs: 10
-  head_epochs: 0
-  lr: 5.0e-4
-  layer_decay: 0.65
-  grad_accum: 4
-  patience: 0
-  mix: {mixup: 0.8, cutmix: 1.0, prob: 1.0}
+  train_blocks: 4
+  grad_checkpointing: false

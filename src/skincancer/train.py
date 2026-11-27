@@ -154,7 +154,7 @@ def train(cfg: dict) -> dict:
     dev = runs.device()
     classes = runs.classes_of(cfg)
     t = cfg["train"]
-    manifest = pd.read_csv(cfg["manifest"])
+    manifest = runs.read_manifest(cfg["manifest"])   # with MILK10k's validation part (section 10)
     train_df = runs.labelled(runs.split_rows(manifest, cfg["data"]["train_splits"]), cfg)
     if cfg["data"].get("extra_train"):   # training-only data kept outside the manifest (data/extra.py)
         from .data.extra import load_extra
@@ -200,7 +200,7 @@ def train(cfg: dict) -> dict:
     use_amp = t["amp"] and dev.type == "cuda"
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
     ema = WeightAverage(model, t["ema_decay"], t.get("ema_every", 1)) if t.get("ema_decay") else None
-    mix = t.get("mix") or {}                    # {mixup: alpha, cutmix: alpha, prob: p} (DECISIONS.md, section 9)
+    mix = t.get("mix") or {}                    # {mixup: alpha, cutmix: alpha, prob: p} (PanDerm's own recipe, on hold; section 11)
     if mix and t["class_weighting"] != "none":
         raise ValueError("train.mix uses soft targets without class weights: set train.class_weighting to none")
     accum = int(t.get("grad_accum") or 1)       # batches per optimiser step (batch 128 = 32 x 4 in 8 GB)

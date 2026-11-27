@@ -9,6 +9,7 @@
 #   bash scripts/queue.sh start c@panderm-c1    # against another reference
 #   bash scripts/queue.sh start b:unseen        # another step 1 rule: gain (default) | guard | unseen
 #   bash scripts/queue.sh start --wait b        # start once the other repository's queue has finished
+#   bash scripts/queue.sh start base c:unseen   # retrain the base model first (scripts/train_base.sh), then ideas against it
 #   bash scripts/queue.sh status                # running or not, which seed and epoch, time left, last results
 #   bash scripts/queue.sh stop                  # stop this repository's queue and its training now
 # An item is letter[@reference][:rule][/seeds]. With /seeds (e.g. a/0) only those seeds train: a first
@@ -44,12 +45,13 @@ parse() {        # item -> "letter reference rule seeds"
 }
 
 check_items() {
-  local bad=0 l ref rule seeds
+  local bad=0 l ref rule seeds base=""
   for item in "$@"; do
+    [ "$item" = base ] && { base=1; continue; }   # the base model, retrained by scripts/train_base.sh
     read -r l ref rule seeds <<< "$(parse "$item")"
     [[ $seeds == all || $seeds =~ ^[0-9]+(,[0-9]+)*$ ]] || { echo "seeds $seeds: give them as 0 or 0,1"; bad=1; }
     [ -f "configs/$PREFIX-idea-$l.yaml" ] || { echo "no configs/$PREFIX-idea-$l.yaml"; bad=1; }
-    [ -d "runs/$ref/avg" ] || { echo "reference $ref has no runs/$ref/avg"; bad=1; }
+    [ -d "runs/$ref/avg" ] || [ -n "$base" -a "$ref" = "$PREFIX" ] || { echo "reference $ref has no runs/$ref/avg"; bad=1; }
     case $rule in gain|guard|unseen) ;; *) echo "unknown rule $rule (gain | guard | unseen)"; bad=1;; esac
   done
   return $bad
@@ -90,6 +92,12 @@ run() {
   log "queue start: $*"
   local l ref rule seeds e v rc s
   for item in "$@"; do
+    if [ "$item" = base ]; then
+      log "$PREFIX (the base model) start: train, then every test set once"
+      if PY=$PY bash scripts/train_base.sh >> "$LOG" 2>&1; then log "$PREFIX done"
+      else log "$PREFIX FAILED: the ideas after it have no reference"; break; fi
+      continue
+    fi
     read -r l ref rule seeds <<< "$(parse "$item")"
     e=$PREFIX-idea-$l
     if [ "$seeds" != all ]; then   # a first look: these seeds only

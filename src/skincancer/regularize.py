@@ -1,5 +1,5 @@
 """Mixup and CutMix with soft targets (Zhang et al. 2018; Yun et al. 2019), as in PanDerm's own
-fine-tuning recipe (DECISIONS.md, section 9). Every random draw uses torch's generator, so
+fine-tuning recipe (on hold; DECISIONS.md, section 11). Every random draw uses torch's generator, so
 seeded runs repeat exactly.
 """
 from __future__ import annotations
