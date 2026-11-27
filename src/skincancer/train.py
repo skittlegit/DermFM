@@ -36,13 +36,11 @@ def class_weights(counts: np.ndarray, weighting: str) -> np.ndarray:
     return w / (w * pi).sum()
 
 
-def sample_weights(df: pd.DataFrame, mode: str, label_col: str,
-                   dataset_weight: dict | None = None) -> np.ndarray | None:
+def sample_weights(df: pd.DataFrame, mode: str, label_col: str) -> np.ndarray | None:
     """Per-image sampling weights for training (mean 1), or None for one plain pass per epoch.
 
     source_class: inside each dataset, cancer and not cancer are drawn equally often, so the
-    kind of photo no longer predicts the class. A dataset keeps its share of the draws, times
-    `dataset_weight[dataset]` if given (e.g. {milk10k: 2} draws MILK10k twice as often)."""
+    kind of photo no longer predicts the class. A dataset keeps its share of the draws."""
     if mode == "none":
         return None
     if mode != "source_class":
@@ -51,10 +49,6 @@ def sample_weights(df: pd.DataFrame, mode: str, label_col: str,
     for _, cell in df.groupby(["dataset", label_col]):
         in_dataset = df["dataset"] == cell["dataset"].iloc[0]
         w[cell.index] = in_dataset.sum() / df.loc[in_dataset, label_col].nunique() / len(cell)
-    for name, factor in (dataset_weight or {}).items():
-        if not (df["dataset"] == name).any():
-            raise ValueError(f"train.dataset_weight names a dataset not in training: {name!r}")
-        w[(df["dataset"] == name).to_numpy()] *= factor
     return w / w.mean()
 
 
@@ -160,29 +154,34 @@ def train(cfg: dict) -> dict:
     dev = runs.device()
     classes = runs.classes_of(cfg)
     t = cfg["train"]
-    manifest = pd.read_csv(cfg["manifest"])
+    manifest = runs.read_manifest(cfg["manifest"])   # with MILK10k's validation part (section 10)
     train_df = runs.labelled(runs.split_rows(manifest, cfg["data"]["train_splits"]), cfg)
     if cfg["data"].get("extra_train"):   # training-only data kept outside the manifest (data/extra.py)
         from .data.extra import load_extra
         extra = load_extra(cfg["data"]["extra_train"], cfg["data"]["label_col"], runs.classes_of(cfg))
         train_df = pd.concat([train_df, extra[train_df.columns.intersection(extra.columns)]], ignore_index=True)
     val_df = runs.labelled(runs.split_rows(manifest, cfg["data"]["val_splits"]), cfg)
-    excl = cfg["data"].get("exclude_datasets") or []   # leave-one-dataset-out: kept out of training and validation
-    if excl:
-        train_df = train_df[~train_df["dataset"].isin(excl)]
-        val_df = val_df[~val_df["dataset"].isin(excl)]
-        print(f"[{cfg['name']} s{cfg['seed']}] datasets left out: {excl}")
     label_col = cfg["data"]["label_col"]
     counts = train_df[label_col].value_counts().reindex(classes, fill_value=0).to_numpy(float)
     if (counts == 0).any():
         raise ValueError(f"empty class in training data: {dict(zip(classes, counts))}")
     weights = class_weights(counts, t["class_weighting"])
     train_df = train_df.reset_index(drop=True)
-    sampling = sample_weights(train_df, t.get("sampling", "none"), label_col, t.get("dataset_weight"))
+    sampling = sample_weights(train_df, t.get("sampling", "none"), label_col)
     if sampling is not None and t["class_weighting"] != "none":
         raise ValueError("train.sampling already balances the classes: set train.class_weighting to none")
     select_metric = t.get("select_metric", "auc")
     val_source = val_df["dataset"].to_numpy()
+    keep = t.get("keep", "best")   # best: the epoch with the best val score; last: the final epoch
+    if keep not in ("best", "last"):
+        raise ValueError(f"unknown train.keep {keep!r}")
+    if keep == "last" and t["patience"]:
+        raise ValueError("train.keep: last trains every epoch: set train.patience to 0")
+    # Scored every epoch for the record only (history.csv): they never pick the epoch or stop training.
+    watch = list(cfg["eval"].get("watch_splits") or [])
+    watch_df = runs.labelled(runs.split_rows(manifest, watch), cfg) if watch else val_df.iloc[:0]
+    watch_split = watch_df["split"].to_numpy()
+    n_val = len(val_df)
 
     model = runs.build_model(cfg)
     model = model.to(dev)
@@ -191,7 +190,8 @@ def train(cfg: dict) -> dict:
           f"params={n_params / 1e6:.2f}M device={dev}")
     tr_loader = runs.make_loader(train_df, cfg, train=True, seed=cfg["seed"], drop_last=True,
                                  sample_weights=sampling)
-    val_loader = runs.make_loader(val_df, cfg, train=False)
+    val_loader = runs.make_loader(pd.concat([val_df, watch_df], ignore_index=True), cfg, train=False)   # one loader, no more workers
+    y_all = np.asarray(val_loader.dataset.labels)
     criterion = nn.CrossEntropyLoss(weight=torch.tensor(weights, dtype=torch.float32, device=dev),
                                     label_smoothing=float(t["label_smoothing"]))
     opt = torch.optim.AdamW(param_groups(model, t["lr"], t.get("layer_decay")), lr=t["lr"],
@@ -200,7 +200,7 @@ def train(cfg: dict) -> dict:
     use_amp = t["amp"] and dev.type == "cuda"
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
     ema = WeightAverage(model, t["ema_decay"], t.get("ema_every", 1)) if t.get("ema_decay") else None
-    mix = t.get("mix") or {}                    # {mixup: alpha, cutmix: alpha, prob: p} (DECISIONS.md, section 9)
+    mix = t.get("mix") or {}                    # {mixup: alpha, cutmix: alpha, prob: p} (PanDerm's own recipe, on hold; section 11)
     if mix and t["class_weighting"] != "none":
         raise ValueError("train.mix uses soft targets without class weights: set train.class_weighting to none")
     accum = int(t.get("grad_accum") or 1)       # batches per optimiser step (batch 128 = 32 x 4 in 8 GB)
@@ -262,12 +262,14 @@ def train(cfg: dict) -> dict:
         model.eval()
         if ema is not None:   # validate, select and keep the averaged weights
             ema.swap()
-        pv = runs.infer(model, val_loader)
-        yv = np.asarray(val_loader.dataset.labels)
+        p_all = runs.infer(model, val_loader)
+        pv, yv = p_all[:n_val], y_all[:n_val]
+        pw, yw = p_all[n_val:], y_all[n_val:]
+        watched = {f"{s}_auc": auc(yw[watch_split == s] == 1, pw[watch_split == s, 1]) for s in watch}
         val_auc = selection_score(yv, pv[:, 1], val_source, select_metric)
         val_loss = float(-np.mean(np.log(np.clip(pv[np.arange(len(yv)), yv], 1e-7, 1.0))))
         rec = {"epoch": ep, "lr": lr, "loss": tot / max(n, 1), "train_acc": hits / max(n, 1), "val_loss": val_loss,
-               "val_acc": float((pv.argmax(1) == yv).mean()), "val_auc": val_auc, "secs": round(time.time() - t0, 1)}
+               "val_acc": float((pv.argmax(1) == yv).mean()), "val_auc": val_auc, **watched, "secs": round(time.time() - t0, 1)}
         history.append(rec)
         print("  " + "  ".join(f"{k}={v:.4g}" if isinstance(v, float) else f"{k}={v}" for k, v in rec.items()),
               flush=True)
@@ -275,10 +277,11 @@ def train(cfg: dict) -> dict:
         score = -math.inf if np.isnan(val_auc) else val_auc
         if score > best["val_auc"]:
             best = dict(rec, val_auc=score)
-            torch.save(model.state_dict(), rdir / "best.pt")
             stale = 0
         else:
             stale += 1
+        if keep == "last" or stale == 0:   # best.pt holds the kept weights: the best epoch so far, or this one
+            torch.save(model.state_dict(), rdir / "best.pt")
         if ema is not None:
             ema.swap()        # back to the trained weights, which training continues from
         tmp = rdir / "last.pt.tmp"
@@ -294,7 +297,7 @@ def train(cfg: dict) -> dict:
             break
     if not (rdir / "best.pt").exists():
         torch.save(model.state_dict(), rdir / "best.pt")
-    runs.write_json({"best": best, "select_metric": select_metric, "epochs_run": len(history), "n_train": len(train_df), "n_val": len(val_df),
+    runs.write_json({"best": best, "select_metric": select_metric, "keep": keep, "epochs_run": len(history), "n_train": len(train_df), "n_val": len(val_df),
                      "n_params": n_params, "class_counts": dict(zip(classes, counts.tolist())),
                      "loss_weights": dict(zip(classes, weights.tolist()))}, rdir / "summary.json")
     resume.unlink(missing_ok=True)   # finished: the resume state is no longer needed (several GB for PanDerm)

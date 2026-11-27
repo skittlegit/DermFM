@@ -49,5 +49,17 @@ class PanDermViT(nn.Module):
         self.net.pos_embed.requires_grad_(False)
         self.num_features = self.net.num_features
 
+    def train_only_top(self, k: int) -> None:
+        """Partial fine-tuning (DECISIONS.md, section 11): freeze the patch embedding, the class
+        token and every block but the top k; those k blocks and the final norm stay trainable.
+        No frozen tensor needs a gradient, so autograd keeps no activations below block depth - k."""
+        depth = len(self.net.blocks)
+        if not 0 <= k <= depth:
+            raise ValueError(f"model.train_blocks must be 0 to {depth}, not {k}")
+        for name, p in self.net.named_parameters():
+            top = name.startswith("norm.") or (name.startswith("blocks.") and int(name.split(".")[1]) >= depth - k)
+            if not top:
+                p.requires_grad_(False)
+
     def forward(self, x):
         return self.net(x)

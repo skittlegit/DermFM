@@ -50,7 +50,8 @@ def classes_of(cfg: dict) -> list[str]:
 
 EXTERNAL = Path("data/external.csv")   # outside test sets, split ext_<name> (data/external.py)
 DERM1M = Path("data/extra/derm1m_mf.csv")   # its held-back part, split derm1m_test (data/derm1m.py)
-TEST_ONLY = {"ddi_test", "ddi_hold", "dermacon_test", "dermacon_other", "midas_test", "derm1m_test"}
+MILK10K = Path("data/extra/milk10k.csv")   # its validation and test parts (data/split_extra.py)
+TEST_ONLY = {"ddi_test", "ddi_hold", "dermacon_test", "dermacon_other", "midas_test", "derm1m_test", "milk10k_test"}
 
 
 def is_test_only(split: str) -> bool:
@@ -58,11 +59,16 @@ def is_test_only(split: str) -> bool:
 
 
 def read_manifest(path) -> pd.DataFrame:
-    """The manifest, with the outside test sets (data/external.csv) and Derm1M's held-back test
-    part appended when they exist. Derm1M's training part stays out: it is loaded by data.extra_train."""
+    """The manifest, with the outside test sets (data/external.csv), MILK10k's validation and test
+    parts (milk10k_val, milk10k_test; section 10) and Derm1M's held-back test part appended when they
+    exist. The extra sets' training parts stay out: they are loaded by data.extra_train."""
+    from .data.extra import with_extra_splits
     parts = [pd.read_csv(path, low_memory=False)]
     if EXTERNAL.exists():
         parts.append(pd.read_csv(EXTERNAL, low_memory=False))
+    if MILK10K.exists():
+        m = with_extra_splits(pd.read_csv(MILK10K, low_memory=False))
+        parts.append(m[m["split"].isin(["milk10k_val", "milk10k_test"])])
     if DERM1M.exists():
         d = pd.read_csv(DERM1M, low_memory=False)
         parts.append(d[d["split"] == "derm1m_test"])
@@ -121,6 +127,8 @@ def build_model(cfg: dict, init_weights: bool = True) -> Classifier:
         raise ValueError(f"model.weights {weights!r} does not go with model.arch {arch!r}")
     model = Classifier(len(classes_of(cfg)), m["drop"], arch=arch, pretrained=init_weights and weights != "none",
                        img_size=cfg["data"]["img_size"], drop_path=m.get("drop_path", 0.0))
+    if m.get("train_blocks") is not None:   # partial fine-tuning: only the top k blocks train (section 11)
+        model.backbone.train_only_top(int(m["train_blocks"]))
     if m.get("grad_checkpointing"):   # the same numbers for less GPU memory and more time
         model.backbone.net.set_grad_checkpointing(True)
     return model
@@ -146,7 +154,7 @@ def infer(model, loader, with_features: bool = False, tta: bool = False):
     dev = next(model.parameters()).device
     probs, feats = [], []
     for x, _ in loader:
-        x = x.to(dev)
+        x = x.to(dev, non_blocking=True)
         logits, f = model(x, return_features=True)
         p = torch.softmax(logits.float(), 1)
         if tta:

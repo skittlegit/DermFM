@@ -5,7 +5,7 @@
     python -m skincancer.derive ensemble --exp panderm --splits val midas_val ddi_val
     # two finished models averaged with equal weights: the mean of their seed averages,
     # written to runs/<name>/avg/
-    python -m skincancer.derive blend --exps panderm panderm-idea-a --name panderm-idea-b --splits val
+    python -m skincancer.derive blend --exps panderm panderm-idea-b --name panderm-idea-c --splits val
 
 Averaging predictions on a test-only set is a new look at that set: it needs --final and is
 recorded in the ledger like any other.

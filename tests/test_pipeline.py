@@ -62,7 +62,7 @@ def workdir(tmp_path_factory):
     pd.DataFrame(pad).to_csv(raw / "pad_ufes_20/metadata.csv", index=False)
 
     ddi = []
-    for i in range(40):
+    for i in range(80):   # enough for a 20% test part of at least 10 images
         cls = ["bcc", "mel", "benign", "benign"][i % 4]
         name = f"{i:06d}.png"
         _img(raw / f"ddi/images/{name}", cls, rng, skin=(90, 60, 45))
@@ -111,9 +111,9 @@ def test_pipeline(workdir, monkeypatch):
     main = m[m["split"].isin(["train", "val", "test"])]
     assert set(main["label_cancer"]) == {"cancer", "not_cancer"} and set(main["dataset"]) == {"fitzpatrick17k", "pad_ufes_20"}
     assert main["fst"].isna().any() and (main["fst"] >= 4).any()        # skin type plays no part in the split
-    assert 0.6 < (main["split"] == "train").mean() < 0.8
+    assert 0.5 < (main["split"] == "train").mean() < 0.7     # 60 / 20 / 20 (section 10)
     assert by_id.loc["f17k_dup1", "split"] == by_id.loc["f17k_h0001", "split"]   # duplicates stay together
-    assert set(m.loc[m["dataset"] == "ddi", "split"]) == {"ddi_train", "ddi_val", "ddi_hold"}   # quarter, quarter, half
+    assert set(m.loc[m["dataset"] == "ddi", "split"]) == {"ddi_train", "ddi_val", "ddi_hold"}   # 60 / 20 / 20
     assert set(m.loc[m["label_4class"] == "ak", "split"]) <= {"ak_side", "excluded"}
     make_splits.check_no_leakage(m)
     assert {p.stem for p in Path("data/splits").glob("*.csv")} == set(m["split"]) - {"excluded"}
@@ -232,3 +232,23 @@ def test_pipeline(workdir, monkeypatch):
                 "data.train_splits=[train, val]", "--set", "train.epochs=1"])
     both = yaml.safe_load(Path("runs/tiny_both/s0/summary.json").read_text())
     assert both["n_train"] == m["split"].isin(["train", "val"]).sum()
+
+
+def test_keep_last_epoch_and_watch_splits(workdir, monkeypatch):
+    monkeypatch.chdir(workdir)
+    from skincancer import train
+    from skincancer.metrics import auc
+    train.main(["--config", "configs/tiny.yaml", "--seed", "0", "--set", "name=tiny_last", "--set", "train.epochs=3",
+                "--set", "train.patience=0", "--set", "train.keep=last", "--set", "eval.watch_splits=[ddi_val, test]",
+                "--set", "train.select_metric=auc", "--set", "eval.tta=false"])
+    hist = pd.read_csv("runs/tiny_last/s0/history.csv")
+    assert len(hist) == 3 and {"ddi_val_auc", "test_auc"} <= set(hist.columns)
+    assert yaml.safe_load(Path("runs/tiny_last/s0/summary.json").read_text())["keep"] == "last"
+    # the kept weights are the final epoch's: their val predictions give that epoch's val score
+    m = pd.read_csv("data/manifest.csv")
+    p = pd.read_csv("runs/tiny_last/s0/preds/val.csv").merge(m[["image_id", "label_cancer"]], on="image_id")
+    p = p[p["label_cancer"].isin(["cancer", "not_cancer"])]
+    assert abs(auc(p["label_cancer"] == "cancer", p["p_cancer"]) - hist["val_auc"].iloc[-1]) < 1e-6
+    with pytest.raises(ValueError, match="patience"):
+        train.main(["--config", "configs/tiny.yaml", "--seed", "0", "--set", "name=tiny_bad_keep", "--set",
+                    "train.keep=last", "--set", "train.patience=2"])

@@ -1,11 +1,11 @@
 """Paired comparison of two models on the same images.
 
-    python -m skincancer.compare --a panderm --b panderm-idea-a --splits val midas_val ddi_val
-    python -m skincancer.compare --a panderm --b panderm-idea-a --splits test --datasets pad_ufes_20
+    python -m skincancer.compare --a panderm --b panderm-idea-b --splits val midas_val ddi_val
+    python -m skincancer.compare --a panderm --b panderm-idea-b --splits test --datasets pad_ufes_20
     # one kind of cancer against every non-cancer in the set (here mycosis fungoides)
-    python -m skincancer.compare --a panderm --b panderm-idea-a --splits ddi_hold --positives "mycosis.fungoides"
+    python -m skincancer.compare --a panderm --b panderm-idea-b --splits ddi_hold --positives "mycosis.fungoides"
     # leaving out images the pretrained model has already seen (DECISIONS.md, section 3)
-    python -m skincancer.compare --a panderm --b panderm-idea-a --splits ext_isic2019 --exclude-ids data/weights/dermfm_zero/seen_image_ids.txt
+    python -m skincancer.compare --a panderm --b panderm-idea-b --splits ext_isic2019 --exclude-ids data/weights/dermfm_zero/seen_image_ids.txt
 
 Two separate confidence intervals overlap long before a difference stops being real, because
 most of their width is which images happened to be in the test set, and both models share
@@ -41,7 +41,7 @@ def _scores(exp_dir: Path, split: str, ids=None):
 
 def compare(a: str, b: str, split: str, manifest: pd.DataFrame, runs_dir="runs", n_boot: int = 2000, seed: int = 0,
             datasets=None, positives: str | None = None, exclude_ids=None) -> list[dict]:
-    """datasets: score only the images from these sources (e.g. the one a leave-one-dataset-out model left out).
+    """datasets: score only the images from these sources (e.g. one source of a mixed test split).
     positives: keep only the cancers whose diagnosis matches this regular expression (case ignored);
     every non-cancer stays.
     exclude_ids: image ids left out (e.g. images a pretrained model has already seen)."""

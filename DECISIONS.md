@@ -2,6 +2,20 @@
 
 The rules this project runs by. The code enforces them. Changing a rule means changing it here, in the code, and re-running whatever it touches. New decisions are added as numbered sections at the end, written before the run they govern.
 
+**Contents**
+
+- [1. The task and the labels](#1-the-task-and-the-labels)
+- [2. The data and the splits](#2-the-data-and-the-splits)
+- [3. No leakage](#3-no-leakage)
+- [4. The model: DermFM-Zero](#4-the-model-dermfm-zero)
+- [5. Training: the base model](#5-training-the-base-model)
+- [6. Evaluation](#6-evaluation)
+- [7. The test-set ledger](#7-the-test-set-ledger)
+- [8. How an idea is run and judged](#8-how-an-idea-is-run-and-judged)
+- [9. Discarded ideas: what is deleted (26 Nov 2026)](#9-discarded-ideas-what-is-deleted-26-nov-2026)
+- [10. Every dataset trained on is split 60 / 20 / 20 (27 Nov 2026)](#10-every-dataset-trained-on-is-split-60--20--20-27-nov-2026)
+- [11. Partial fine-tuning: ideas PA, PB and PC on the new splits (27 Nov 2026)](#11-partial-fine-tuning-ideas-pa-pb-and-pc-on-the-new-splits-27-nov-2026)
+
 ## 1. The task and the labels
 
 **One task: skin cancer detection. Does this skin photo show a cancer?** Two classes, `cancer` and `not_cancer`.
@@ -26,25 +40,26 @@ Not part of this stage: which type of cancer it is, and whether darker skin need
 
 ## 2. The data and the splits
 
-Frozen in `data/manifest.csv` (`split` column), `data/external.csv` and `data/splits/`. Nobody re-splits.
+Frozen in `data/manifest.csv` (`split` column), `data/extra_splits.csv`, `data/external.csv` and `data/splits/`. Nobody re-splits without a numbered section here; the last re-split is section 10 (27 Nov 2026).
 
 | Split | Images | Cancer | What it is | Used for |
 | --- | --- | --- | --- | --- |
-| `train` | 12,562 | 2,220 | Fitzpatrick17k (11,466) and PAD-UFES-20 (1,096) | training |
-| `val` | 2,695 | 478 | the same sources | choosing the epoch |
-| `test` | 2,695 | 478 | the same sources | test |
-| `midas_train` / `midas_val` / `midas_test` | 552 / 414 / 414 | 321 / 240 / 241 | MRA-MIDAS clinical photos (Stanford, biopsy-confirmed), 40 / 30 / 30 by patient | training / validation / test |
-| `ddi_train` / `ddi_val` / `ddi_hold` | 164 / 164 / 328 | 43 / 42 / 86 | DDI (Stanford, biopsy-confirmed, skin types I–VI), a quarter / a quarter / half | training / validation / test |
+| `train` | 10,769 | 1,904 | Fitzpatrick17k (9,829) and PAD-UFES-20 (940) | training |
+| `val` | 3,592 | 636 | the same sources | choosing the epoch |
+| `test` | 3,591 | 636 | the same sources | test |
+| `midas_train` / `midas_val` / `midas_test` | 825 / 278 / 277 | 479 / 162 / 161 | MRA-MIDAS clinical photos (Stanford, biopsy-confirmed), by patient | training / validation / test |
+| `ddi_train` / `ddi_val` / `ddi_hold` | 391 / 132 / 133 | 101 / 35 / 35 | DDI (Stanford, biopsy-confirmed, skin types I–VI), by near-duplicate group | training / validation / test |
+| `train_extra` (MILK10k) / `milk10k_val` / `milk10k_test` | 2,939 / 981 / 981 | 2,170 / 724 / 724 | MILK10k's biopsied clinical close-ups from five centres, by lesion (`data/extra_splits.csv`) | training / validation / test |
 | `dermacon_test` | 65 | 19 | DermaCon-IN (India), tumours | test |
 | `dermacon_other` | 5,379 | 0 | DermaCon-IN, everyday conditions | test (share called cancer) |
 | `ak_side` | 703 | – | actinic keratoses | share called cancer |
 | `ext_hiba`, `ext_mednode`, `ext_mcrsl`, `ext_derm7pt`, `ext_asan`, `ext_isic2019` | 279, 169, 663, 958, 12,144, 4,995 | 227, 70, 80, 294, 3,982, 2,498 | outside sets: Argentina, the Netherlands, Norway, Italy, Korea, ISIC dermoscopy | test only, never trained on |
 | `derm1m_test` | 536 | 274 | Derm1M's held-back mycosis fungoides photos and look-alike rashes, matched by source and skin tone | test only |
 
-- **The split.** `train` / `val` / `test` is a 70 / 15 / 15 split, stratified by type of lesion and by dataset (17.7% cancer in each).
+- **The split.** Every dataset trained on is split 60 / 20 / 20 into training, validation and test (section 10). `train` / `val` / `test` is stratified by type of lesion and by dataset.
 - **DDI** is split by near-duplicate group, stratified by cancer and skin type.
 - **Extra training-only sets** (`data/extra/`, `data.extra_train`):
-  - **In use:** MILK10k's biopsied clinical close-ups, 5,240 photos from five centres.
+  - **In use:** MILK10k's biopsied clinical close-ups from five centres: its training part (2,939 photos; section 10).
   - **Built and available:** Derm1M's caption-labelled mycosis fungoides photos and matched rashes (`derm1m_mf`; 574 / 586, each photo looked at, `data/derm1m_review.csv`). Their held-back part is `derm1m_test`.
 - **Known limits:**
   - 70% of PAD-UFES-20 photos are cancer against 13% of Fitzpatrick17k's, and the two are different kinds of photo (smartphone against atlas). A network can score well by recognising the kind of photo. So `val` is scored within each source (section 6), and the outside sets are the real check.
@@ -78,11 +93,11 @@ The base model is `panderm` (`configs/panderm.yaml`). Every idea starts from its
 
 | Setting | Value |
 | --- | --- |
-| Data | `train` + `midas_train` + `ddi_train` + MILK10k, 18,186 photos |
+| Data | `train` + `midas_train` + `ddi_train` + MILK10k's training part, 14,924 photos |
 | Sampling | inside each dataset, cancer and not cancer are drawn equally often, so the kind of photo does not predict the class; each dataset keeps its share of the draws |
 | Head first | 3 epochs training the head alone, learning rate 1e-3 |
 | Then | every layer, AdamW, weight decay 0.05; learning rate 1e-4 at the top, each block below at 0.86 times the one above; 2 epochs of warm-up, then cosine decay |
-| Stopping | the epoch with the best within-source AUC on `val` is kept; stop 4 epochs after it |
+| Stopping | the epoch with the best within-source AUC on `val` and `milk10k_val` is kept; stop 4 epochs after it |
 | Loss | cross-entropy, label smoothing 0.1 |
 | Batch | 32, mixed precision, gradient checkpointing (fits 8 GB) |
 | Augmentation | random resized crop (40–100%), flips, 90° turns, rotation ±30°, brightness and contrast ±20%, light blur, 1–3 erased patches; no hue or saturation changes, which change apparent skin tone |
@@ -110,7 +125,7 @@ The base model is `panderm` (`configs/panderm.yaml`). Every idea starts from its
 
 - Test-only sets are never scored during training: `ddi_hold`, `midas_test`, `dermacon_test`, `dermacon_other`, `derm1m_test` and every `ext_*` set.
 - `predict --final` scores them, and `derive … --final` averages them. Each look is recorded in `runs/final_ledger.csv`, one row per run and set, and a second look is refused.
-- The ledger starts on 25 Nov 2026 with the base model's 40 rows. These test sets were also scored by earlier models (`archive/`), so they are not untouched.
+- The ledger starts on 25 Nov 2026 with the base model's 40 rows. These test sets were also scored by earlier models, so they are not untouched. That first series' decisions, docs, configs and ledger were in `archive/panderm-v1/` until 26 Nov 2026; they are in git history (commit `e9ec735`) and, on this machine, in `skincancer/backups/panderm-archive-v1/`.
 
 ## 8. How an idea is run and judged
 
@@ -127,27 +142,65 @@ Each idea gets a letter (PA, PB, …), a config `configs/panderm-idea-<letter>.y
    - Whether a kept idea becomes the next checkpoint is the user's decision.
    - The first becomes checkpoint 1 (`panderm-c1`), the next `panderm-c2`, and so on. `scripts/adopt_checkpoint.py` renames the idea everywhere (config, runs, results, ledger) and copies its weights to `checkpoints/`.
    - Later ideas are compared with the latest checkpoint.
-4. **Recording.** Ideas that are not kept are recorded in [docs/IDEAS.md](docs/IDEAS.md) and here. Nothing is deleted without the user's word.
+4. **Recording.** Ideas that are not kept are recorded in [docs/IDEAS.md](docs/IDEAS.md) and here, and their files are deleted once the user has seen the result (section 9).
 
 **Names:** one name per model, the same for its config, run folder and result folder: `panderm` (the base), `panderm-c<n>` (checkpoints), `panderm-idea-<letter>` (ideas).
 
-## 9. Idea PA: PanDerm's own fine-tuning recipe (25 Nov 2026)
+## 9. Discarded ideas: what is deleted (26 Nov 2026)
 
-**Decided by the user** (25 Nov): this recipe is to run on DermFM-Zero. Written before training.
+**Decided by the user (26 Nov).**
+- When an idea is discarded, its result is written up here and in [docs/IDEAS.md](docs/IDEAS.md) and reported to the user. Once the user has seen it, its config, runs and results are deleted. Its ledger rows always stay.
+- Code that only served deleted or discarded experiments is removed as well.
+- The ideas of the splits before section 10, and the code removed for them, are recorded outside the repository, on this machine in `skincancer/backups/panderm-old-splits-2026-11-27/OLD_IDEAS.md` (the user, 27 Nov), and in git history.
 
-**What changes** (`configs/panderm-idea-a.yaml`): the recipe of PanDerm's authors (github.com/SiyuanYan1/PanDerm, `finetune_train.sh`) on the base model's data.
+## 10. Every dataset trained on is split 60 / 20 / 20 (27 Nov 2026)
 
-| Setting | Base model | Idea PA |
+**Decided by the user (27 Nov):** "if we have any datasets in training the distribution should always be 80 percent (in this 75 percent training, 25 percent validation) and 20 percent testing". So every dataset that goes into training is split 60 / 20 / 20 into training, validation and test, by patient or near-duplicate group as before. This replaces the frozen splits of section 2. Test-only sets (DermaCon-IN and the six outside sets) stay test-only.
+
+| Dataset | Before | Now: training / validation / test (cancers) |
 | --- | --- | --- |
-| Batch | 32 | 128 (4 batches of 32 accumulated) |
-| Learning rate, top | 1e-4 | 5e-4 |
-| Layer decay | 0.86 | 0.65 |
-| Epochs | up to 23, early stopping | 50, best epoch on `val`, no early stopping |
-| Warm-up | 3 head-only + 2 | 10, no head-only epochs |
-| Drop path | 0 | 0.2 |
-| Mixup / CutMix | none | 0.8 / 1.0, on every batch |
+| Fitzpatrick17k | 70 / 15 / 15 | 9,829 (1,251) / 3,278 (418) / 3,277 (418) |
+| PAD-UFES-20 | 70 / 15 / 15 | 940 (653) / 314 (218) / 314 (218) |
+| MIDAS | 40 / 30 / 30 | 825 (479) / 278 (162) / 277 (161) |
+| DDI | 25 / 25 / 50 | 391 (101) / 132 (35) / 133 (35) |
+| MILK10k | all training | 2,939 (2,170) / 981 (724) / 981 (724) |
 
-- **Our sampling stays:** cancer and not cancer drawn equally within each dataset. It plays the role of their weighted sampler, and it guards against the photo-type shortcut (section 2).
-- **Judged by section 8** against `panderm`.
-- **Cost:** about 8 hours a seed.
-- **Expectation:** uncertain. Mixing and long training suit their larger benchmarks; we have about 18,000 photos.
+- **How.** `configs/data.yaml` (`splits`) holds the fractions, and `python -m skincancer.data.make_splits` re-split the manifest with the same seed and the same group and stratification rules. DDI is split 80 / 20 into `ddi_train` / `ddi_hold`, then `ddi_train` 75 / 25 into `ddi_train` / `ddi_val`.
+- **MILK10k** gets a validation part, `milk10k_val`, and a test part, `milk10k_test`. Its shared table in `data/extra/` (also read by the SkinNet repository) is not changed. This repository's split of it is `data/extra_splits.csv` (`python -m skincancer.data.split_extra`), split by lesion and stratified by type of lesion. A MILK10k photo that near-duplicates a manifest validation or test image is excluded. One that near-duplicates a manifest training image stays in training, so no near-duplicate pair spans training and a MILK10k validation or test part (7 excluded, 3 kept in training).
+  - DermFM-Zero's pretraining saw none of MILK10k (none of its ISIC IDs are on the list of section 3), so `milk10k_test` is a deciding test set (section 8).
+  - `milk10k_val` joins `val` for early stopping (`data.val_splits: [val, milk10k_val]`, within-source AUC). `val` alone is mostly Fitzpatrick17k, which DermFM-Zero saw, and its score was saturated (0.988 for the old base model).
+  - In step 1 it is reported beside `val`, `midas_val` and `ddi_val`. It is a guard (`scripts/step1_gate.py`): it must not be lower by a supported amount, but it need not be higher.
+- **The outside sets** were checked again against the new training images (`python -m skincancer.data.external --recheck`): none of the 19,208 outside photos near-duplicates one of the new training images, so the six outside sets are exactly the same photos as before (the 43 excluded earlier stay excluded).
+- **What it costs.**
+  - DDI's test part falls from 328 photos (86 cancers) to 133 (35): a DDI AUC now has a 95% interval of roughly ±0.08, and most differences there will not be supported. The user weighed this and chose the same ratio everywhere (27 Nov): "ddi matters but staying consistent with the split ratio is better".
+  - Training loses 1,969 MILK10k photos and 1,637 Fitzpatrick17k photos. The Fitzpatrick17k loss matters little to PanDerm, which saw all of Fitzpatrick17k in pretraining.
+- **Everything is retrained.** The old base model trained on photos that are now in the new test parts, so none of its scores carry over.
+  - Its runs, results and weights moved to `skincancer/backups/panderm-old-splits-2026-11-27/` on this machine.
+  - Its 40 ledger rows are kept in `runs/final_ledger_old_splits.csv`. The ledger `runs/final_ledger.csv` starts again, since the new test parts are other sets of photos.
+  - The base model `panderm` is retrained on the new splits with the recipe of section 5 (`scripts/train_base.sh`, the queue's `base` item) and scored once on every test-only set.
+- **The SkinNet repository** has not been re-split. It is paused until PanDerm is finished (the user, 27 Nov), and is re-split the same way before it trains again.
+
+## 11. Partial fine-tuning: ideas PA, PB and PC on the new splits (27 Nov 2026)
+
+**Letters start again** on the new splits (the user, 27 Nov: "we are starting from scratch so the ideas should be pa, pb, pc"). The old splits' ideas are recorded in backups (section 9).
+
+**Asked for by the user (27 Nov):** "finetune the DermFM-zero for the best results by changing couple of layers not full training". Written before training.
+
+**What changes** (`model.train_blocks: k`; `configs/panderm-idea-a.yaml`, `-b`, `-c`): only the top k of DermFM-Zero's 24 blocks, the final norm and the head train. The patch embedding, the class token and the blocks below stay exactly as pretrained (`PanDermViT.train_only_top`). Nothing else changes: the head alone for 3 epochs, then the trainable blocks with layer decay 0.86 from 1e-4 at the top, early stopping as in section 5.
+
+| Idea | Blocks that train | Time per training step (batch 32, measured) |
+| --- | --- | --- |
+| base `panderm` | all 24 | 0.91 s (gradient checkpointing on) |
+| PA | top 2 | 0.24 s |
+| PB | top 4 | 0.29 s |
+| PC | top 8 | 0.38 s |
+
+Gradient checkpointing is off for the three ideas: with the lower blocks frozen, autograd keeps no activations there and they fit in 8 GB (peak 2.7 to 4.1 GB). It changes no number, only memory and time.
+
+**Why it might help.** Full fine-tuning on our ~15,000 photos can move the lower blocks, which hold general skin features learned from about 2 million images, towards our own sources. Keeping them fixed may hold up better on hospitals never trained on, at some cost at home.
+
+**Judged by the step 1 rule `unseen`, not `gain`.** The user (27 Nov): "we need outside hospital test results more so partial is better". So an idea passes step 1 when it is higher on at least one of `midas_val` and `ddi_val`, and lower on neither by a supported amount. `val` and `milk10k_val` are reported but do not decide. Step 2 and the keep rule are as in section 8, against the retrained base model.
+
+**Order** (`bash scripts/queue.sh start base a:unseen b:unseen c:unseen`): the base model first (section 10), then PA, PB and PC, three seeds each. About 2 hours of training per idea, plus step 2 for each that passes.
+
+**PanDerm's own fine-tuning recipe** (full fine-tuning, never run; in the backups of section 9) is on hold: the user chose partial fine-tuning first.

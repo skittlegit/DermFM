@@ -2,13 +2,15 @@
 
 Skin cancer detection from clinical skin photos: the model tells whether a photo shows a skin cancer. This repository fine-tunes **DermFM-Zero** on clinical photos. DermFM-Zero is PanDerm's ViT-L/16 (Yan et al., Nature Medicine 2025) trained further by the same authors on dermatology image-text pairs (Yan et al., arXiv 2602.10624, 2026). Its weights are gated and CC BY-NC-ND 4.0, and they are never redistributed.
 
-The model trains on about 18,000 photos from five sources. It is tested on:
+The model trains on about 15,000 photos from five sources (60% of each). It is tested on:
 - held-back photos from those sources;
 - MIDAS (Stanford) and DDI (Stanford, all skin types);
 - DermaCon-IN (India);
 - six outside sets it never trains on: HIBA (Argentina), MED-NODE (Netherlands), MCR-SL (Norway), Derm7pt (Italy), Asan and Hallym (Korea), ISIC 2019.
 
 This is a research prototype, not a diagnostic tool.
+
+**Team:** Ankita Vemavarapu, Aeleni Deepak Reddy and Ranganaini Sai Ruchir. **Supervisor:** Dr. Anjli Varghese.
 
 **Read [DECISIONS.md](DECISIONS.md) before changing anything.** It holds the rules for labels, splits, training, evaluation and how ideas are judged, and the code enforces them.
 
@@ -17,29 +19,27 @@ This is a research prototype, not a diagnostic tool.
 `panderm` (`configs/panderm.yaml`), the base model:
 - **Recipe:** DermFM-Zero, the head trained alone for 3 epochs, then every layer with a learning rate that shrinks towards the input. Three seeds, averaged, predicting on each image and its mirror images.
 - **Threshold:** its 90%-sensitivity threshold is fixed on `midas_val` and `ddi_val`.
-- **Next:** every idea starts from it, and the first one kept becomes checkpoint 1.
+- **Splits:** every dataset trained on is split 60 / 20 / 20 into training, validation and test (27 Nov 2026; DECISIONS.md, section 10), 14,924 training photos.
+- **Scores** (AUC, `results/panderm/metrics.csv`; each test set scored once):
 
-| Set | Images (cancers) | AUC [95% interval] | Missed cancers | False alarms |
-| --- | --- | --- | --- | --- |
-| MIDAS test | 414 (241) | 0.863 [0.807, 0.907] | 11.2% | 35.8% |
-| DDI, held-out half | 328 (86) | 0.787 [0.726, 0.839] | 14.0% | 49.6% |
-| DermaCon-IN | 65 (19) | 0.898 [0.730, 1.000] | 15.8% | 10.9% |
-| MED-NODE | 169 (70) | 0.951 [0.918, 0.976] | 4.3% | 28.3% |
-| MCR-SL | 663 (80) | 0.901 [0.784, 0.985] | 30.0% | 1.0% |
-| Derm7pt | 958 (294) | 0.875 [0.851, 0.900] | 6.1% | 50.6% |
-| Asan and Hallym | 12,144 (3,982) | 0.950 [0.946, 0.953] | 3.9% | 28.0% |
-| ISIC 2019 | 4,995 (2,498) | 0.934 [0.928, 0.941] | 8.4% | 22.3% |
+  | Test set | Photos (cancers) | AUC [95% CI] | Old split, same photos |
+  |---|---|---|---|
+  | Our test split (seen in pretraining) | 3,591 (636) | 0.989 [0.984, 0.993] | – |
+  | MILK10k test | 981 (724) | 0.900 [0.876, 0.922] | – |
+  | MIDAS test | 277 (161) | 0.827 [0.748, 0.890] | – |
+  | DDI held out | 133 (35) | 0.778 [0.682, 0.873] | – |
+  | DermaCon-IN | 65 (19) | 0.855 [0.621, 0.998] | 0.898 |
+  | HIBA (seen in pretraining) | 279 (227) | 0.953 [0.927, 0.975] | 0.955 |
+  | MED-NODE | 169 (70) | 0.917 [0.869, 0.954] | 0.951 |
+  | MCR-SL | 663 (80) | 0.917 [0.810, 0.992] | 0.901 |
+  | Derm7pt | 958 (294) | 0.845 [0.817, 0.874] | 0.875 |
+  | Asan and Hallym | 12,144 (3,982) | 0.944 [0.939, 0.948] | 0.950 |
+  | ISIC 2019 (2,138 seen in pretraining) | 4,995 (2,498) | 0.930 [0.923, 0.936] | 0.934 |
 
-**Images it has already seen.** DermFM-Zero's pretraining included Fitzpatrick17k, all of HIBA and part of ISIC 2019 (DECISIONS.md, section 3).
-- On our own `test` split (mostly Fitzpatrick17k) it scores 0.991. That score is optimistic, and decisions rest on the sets above.
-- ISIC 2019 counts in the table, but only its 2,857 unseen images decide anything (DECISIONS.md, section 8).
-- Of DermaCon-IN's everyday conditions, 17.0% are called cancer.
+  Photo for photo (paired bootstrap), the new split is lower than the old one on MED-NODE, Derm7pt, Asan and Hallym and ISIC 2019 (also on its 2,857 unseen photos), higher on MCR-SL, and not clearly different on HIBA and DermaCon-IN. Training fell from 18,186 to 14,924 photos.
+- **Next:** partial fine-tuning, ideas PA, PB and PC (only the top 2, 4 or 8 of 24 blocks train; section 11). The first idea kept becomes checkpoint 1.
 
-Where to read:
-- [docs/IDEAS.md](docs/IDEAS.md): every idea, kept and discarded.
-- [docs/CHECKPOINTS.md](docs/CHECKPOINTS.md): the base model and the checkpoints built on it.
-- [docs/DATA_PLAN.md](docs/DATA_PLAN.md): the data, and what could be added.
-- [docs/LABEL_MAP_REVIEW.md](docs/LABEL_MAP_REVIEW.md): the row-by-row review of the diagnosis labels.
+**Images it has already seen.** DermFM-Zero's pretraining included Fitzpatrick17k, all of HIBA and part of ISIC 2019 (DECISIONS.md, section 3). Scores on those are optimistic and decide nothing; for ISIC 2019, only its unseen images decide anything (section 8).
 
 ## Setup
 
@@ -77,15 +77,27 @@ The label map, manifest, near-duplicate groups and splits are committed (`data/`
 python -m skincancer.train --config configs/panderm.yaml --seed 0     # one seed
 python -m skincancer.derive ensemble --exp panderm --splits val midas_val ddi_val
 python -m skincancer.evaluate --exp panderm                          # results/panderm/metrics.csv
-python -m skincancer.compare --a panderm --b panderm-idea-a --splits val midas_val ddi_val
+python -m skincancer.compare --a panderm --b panderm-idea-b --splits val midas_val ddi_val
 python -m skincancer.plot_history --exp panderm                      # results/panderm/curves.png
 ```
 
 An idea, in two steps (DECISIONS.md, section 8):
-1. **Step 1, validation sets only.** `bash scripts/run_idea.sh a` trains `configs/panderm-idea-a.yaml` (three seeds), averages them and compares with `panderm` on `val`, `midas_val` and `ddi_val`. Then `python scripts/step1_gate.py runs/panderm-idea-a/logs/compare_val.log` applies the rule.
-2. **Step 2, test sets, once.** `bash scripts/step2.sh panderm-idea-a` scores an idea that passed on every test-only set, records each look, and compares it with `panderm` there.
+1. **Step 1, validation sets only.** `bash scripts/run_idea.sh b` trains `configs/panderm-idea-b.yaml` (three seeds), averages them and compares with `panderm` on `val`, `midas_val` and `ddi_val`. Then `python scripts/step1_gate.py runs/panderm-idea-b/logs/compare_val.log` applies the rule.
+2. **Step 2, test sets, once.** `bash scripts/step2.sh panderm-idea-b` scores an idea that passed on every test-only set, records each look, and compares it with `panderm` there.
 
-A kept idea becomes the next checkpoint: `python scripts/adopt_checkpoint.py panderm-idea-a panderm-c1 "<why>"` renames it everywhere and copies its weights to `checkpoints/`.
+A kept idea becomes the next checkpoint: `python scripts/adopt_checkpoint.py panderm-idea-b panderm-c1 "<why>"` renames it everywhere and copies its weights to `checkpoints/`.
+
+The queue does both steps for several ideas in a row, detached from the terminal, and logs to `runs/queue.log`:
+
+```bash
+bash scripts/queue.sh start b c               # panderm-idea-b, then -c (example letters): step 1, its rule, step 2 if passed
+bash scripts/queue.sh start c@panderm-c1      # against another reference (letter[@reference][:rule])
+bash scripts/queue.sh start --wait b          # start once the SkinNet repository's queue has finished
+bash scripts/queue.sh status                  # which seed and epoch, time left, the last results
+bash scripts/queue.sh stop                    # stop it now; the same start command carries on later
+```
+
+Finished seeds are skipped and a stopped seed resumes from its `last.pt`, so nothing is lost by stopping. The queue never adopts or deletes anything.
 
 `--set key=value` overrides any config field, for example `--set train.layer_decay=0.75 --set name=panderm_ld75`.
 
@@ -102,11 +114,9 @@ src/skincancer/predict.py    scoring a finished run; the test-set ledger
 src/skincancer/evaluate.py   metrics with confidence intervals; the 90%-sensitivity operating point
 src/skincancer/compare.py    paired comparison of two models on the same images
 src/skincancer/derive.py     seed averages and blends of finished models
-src/skincancer/soup.py       weight soups of finished models
 src/skincancer/data/         label map, manifest, dedup, splits, outside sets, Derm1M, dataset and augmentation
-scripts/                     run_idea.sh (step 1), step1_gate.py (its rule), step2.sh (test sets, once), adopt_checkpoint.py
+scripts/                     queue.sh (ideas in a row) and status.py, run_idea.sh (step 1), step1_gate.py (its rule), step2.sh (test sets, once), adopt_checkpoint.py
 tests/                       unit and pipeline tests; tests/configs/tiny_vit.yaml is their 4-block ViT
-archive/                     earlier models' docs, configs and test-set looks, kept as a record
 runs/<name>/s<seed>/         best.pt  config.yaml  history.csv  summary.json  preds/   (local)
 runs/final_ledger.csv        one row per (run, test-only set) ever scored
 results/<name>/              metrics.csv: one row per set x subgroup x metric (local)

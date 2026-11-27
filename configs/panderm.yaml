@@ -13,7 +13,7 @@ results_dir: results
 data:
   label_col: label_cancer      # not_cancer / cancer
   train_splits: [train, midas_train, ddi_train]
-  val_splits: [val]            # picks the epoch and stops training; never a test split
+  val_splits: [val, milk10k_val]   # picks the epoch and stops training (within-source AUC); never a test split
   extra_train: [milk10k]       # training-only extra sets from data/extra/
   img_size: 224
   resize_short: 256            # evaluation: shorter side to 256, centre crop 224
@@ -43,6 +43,6 @@ train:
   amp: true
 
 eval:
-  splits: [val, test, ak_side, midas_val, ddi_val]
+  splits: [val, milk10k_val, test, ak_side, midas_val, ddi_val]
   tta: true
   op_splits: [midas_val, ddi_val]   # the 90%-sensitivity threshold: sets DermFM-Zero never saw (section 6)

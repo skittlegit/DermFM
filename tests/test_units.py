@@ -133,11 +133,6 @@ def test_sampling_weights_balance_classes_inside_each_dataset():
     assert cells["atlas"].tolist() == pytest.approx([50, 50]) and cells["phone"].tolist() == pytest.approx([10, 10])
     with pytest.raises(ValueError):
         sample_weights(df, "nope", "label_cancer")
-    df["w2"] = sample_weights(df, "source_class", "label_cancer", {"phone": 2})
-    share = df.groupby("dataset")["w2"].sum() / df["w2"].sum()
-    assert share["phone"] == pytest.approx(40 / 140)  # 20 photos counted twice against 100
-    with pytest.raises(ValueError, match="not in training"):
-        sample_weights(df, "source_class", "label_cancer", {"nope": 2})
 
 
 def test_source_auc_ignores_differences_between_datasets():
@@ -372,6 +367,30 @@ def test_layer_decay_and_head_only_epochs():
     assert seen[5][1] == pytest.approx(1e-4) and 0 < seen[6][1] < 1e-4   # then the cosine, as without head epochs
 
 
+def test_partial_fine_tuning_trains_only_the_top_blocks():
+    from skincancer import runs
+    from skincancer.train import param_groups
+    cfg = load_config("tests/configs/tiny_vit.yaml")
+    cfg["model"]["train_blocks"] = 1
+    m = runs.build_model(cfg)
+    net = m.backbone.net
+    trained = {n for n, p in net.named_parameters() if p.requires_grad}
+    assert trained and all(n.startswith(("blocks.3.", "norm.")) for n in trained)   # top block of 4 and the final norm
+    assert all(p.requires_grad for p in m.head.parameters())
+    groups = param_groups(m, 1e-4, 0.75)
+    assert len(groups) == 3                                            # head, block 3, final norm
+    assert sum(p.numel() for g in groups for p in g["params"]) == sum(p.numel() for p in m.parameters() if p.requires_grad)
+    m.train()
+    m(torch.randn(2, 3, 64, 64)).sum().backward()
+    assert net.patch_embed.proj.weight.grad is None and net.blocks[2].mlp.fc1.weight.grad is None
+    assert net.blocks[3].mlp.fc1.weight.grad is not None
+    cfg["model"]["train_blocks"] = 0                                   # the head and final norm only
+    assert {n for n, p in runs.build_model(cfg).backbone.net.named_parameters() if p.requires_grad} <= {"norm.weight", "norm.bias"}
+    cfg["model"]["train_blocks"] = 5
+    with pytest.raises(ValueError):
+        runs.build_model(cfg)
+
+
 def test_vit_sizes_drop_path_resolution_and_dermfm_zero_weights():
     from pathlib import Path
     from skincancer import runs
@@ -517,12 +536,4 @@ def test_blend_averages_two_models_and_guards_test_sets(tmp_path):
     make_blend(["panderm-a", "panderm-b"], "panderm-k", ["ddi_hold"], runs_dir, final=True, ledger=ledger)
     with pytest.raises(SystemExit):                                             # and is looked at once
         make_blend(["panderm-a", "panderm-b"], "panderm-k", ["ddi_hold"], runs_dir, final=True, ledger=ledger)
-
-
-def test_soup_average_keeps_integer_buffers():
-    from skincancer.soup import average
-    a = {"w": torch.tensor([1.0, 3.0]), "n": torch.tensor(5)}
-    b = {"w": torch.tensor([3.0, 5.0]), "n": torch.tensor(7)}
-    out = average([a, b])
-    assert torch.equal(out["w"], torch.tensor([2.0, 4.0])) and int(out["n"]) == 5   # integer buffers are copied
 
