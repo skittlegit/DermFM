@@ -9,7 +9,8 @@ manifest (runs.read_manifest joins the two). A photo that near-duplicates any tr
 perceptual-hash and embedding checks as the manifest (configs/data.yaml, dedup).
 
 Sets: HIBA (Argentina, clinical photos, biopsied), MED-NODE (Groningen), MCR-SL (Norway), Derm7pt clinical photos, Asan and Hallym (Korea; 99 px thumbnails, biopsied only),
-and the ISIC 2019 subsample already on disk (dermoscopy: a different kind of image).
+the ISIC 2019 subsample already on disk (dermoscopy: a different kind of image), and DDI-2
+(Stanford, Asian patients, histopathology-confirmed).
 """
 from __future__ import annotations
 
@@ -128,6 +129,48 @@ def mcrsl_rows(root: Path) -> pd.DataFrame:
     return out
 
 
+DDI2_FST = {"2": "II", "3": "III", "4": "IV", "5": "V", "6": "VI", "1": "I"}
+
+
+def ddi2_rows(root: Path) -> pd.DataFrame:
+    """DDI-2 (Stanford AIMI via Redivis; research use only, never shown in figures): 665 clinical
+    photos of 550 self-identified Asian patients, every diagnosis histopathology-confirmed.
+    As for DDI, the dataset's own benign / malignant flag is the truth for every photo
+    (build_manifest), so metastases and cutaneous lymphomas count as cancers. Actinic
+    keratoses, never scored in this project, are left out. Photos of one patient form a group."""
+    d = root / "ddi2"
+    meta = pd.read_csv(d / "ddi2_metadata.csv", dtype={"photo_id": str, "fitzpatrick_skin_type": str})
+    files = pd.read_csv(d / "file_index.csv")
+    stem = files["file_name"].str.rsplit(".", n=1).str[0]
+    by_stem = dict(zip(stem, files["file_name"]))
+    by_base = dict(zip(stem.str.replace("_cropped", "", regex=False), files["file_name"]))
+    # 4 photos are listed without the "_cropped" their file names carry
+    meta["file_name"] = meta["photo_id"].map(by_stem).fillna(meta["photo_id"].map(by_base))
+    if meta["file_name"].isna().any():
+        raise ValueError(f"{meta['file_name'].isna().sum()} DDI-2 photos have no file")
+    dx = meta["diagnosis_detailed"].astype(str).str.strip()
+    label = dx.map(lambda s: map_diagnosis(s)[0])
+    flag = meta["benign_malignant"].str.strip().str.lower().map({"malignant": 1.0, "benign": 0.0})
+    out = pd.DataFrame({
+        "image_id": "ddi2_" + meta["photo_id"], "group_id": "ddi2_p" + meta["deidentified_patient_id"].astype(str),
+        "dataset": "ddi2", "path": "ddi2/images/" + meta["file_name"], "diagnosis": dx, "label_4class": label,
+    })
+    fine = label.where(label.isin(TUMOUR | {"ak"}), np.nan)
+    fine = fine.fillna(pd.Series(np.where(flag == 1.0, "rare_cancer",
+                                          np.where(meta["dermatological_presentation"] == "growth",
+                                                   "other_benign_tumour", "non_tumour")), index=meta.index))
+    out["label_fine"] = fine
+    out["label_binary"] = flag.where(label != "ak")
+    out["label_cancer"] = out["label_binary"].map({1.0: "cancer", 0.0: "not_cancer"})
+    fst = meta["fitzpatrick_skin_type"].astype(str).str.strip()
+    out["fst"] = fst.map(DDI2_FST)                    # "3, 4" (169 photos) stays blank: between two types
+    out["fst_bucket"] = out["fst"].map(_bucket)
+    out["site"] = meta["anatomical_site_detailed"]
+    out["is_acral"] = out["site"].astype(str).str.contains("palm|sole|acral|finger|toe|nail", case=False)
+    out["patient_id"] = out["group_id"]
+    return out
+
+
 def _from_extra(fn, root: Path, name: str, subsample: bool) -> pd.DataFrame:
     df = fn(root)
     if subsample and "in_subsample" in df:
@@ -145,6 +188,7 @@ def builders(root: Path) -> dict:
         "derm7pt": lambda: _from_extra(derm7pt_rows, root, "derm7pt", False),
         "asan": lambda: _from_extra(asan_rows, root, "asan", False),
         "isic2019": lambda: _from_extra(isic2019_rows, root, "isic2019", True),   # the 5,000 on disk
+        "ddi2": lambda: ddi2_rows(root),
     }
     return {k: v for k, v in out.items() if (root / {"derm7pt": "derm7pt", "asan": "asan_hallym"}.get(k, k)).exists()}
 

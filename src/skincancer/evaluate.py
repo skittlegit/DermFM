@@ -39,6 +39,7 @@ EVAL_SETS = {
     "ext_hiba": ("binary", ["label_fine"]), "ext_mednode": ("binary", ["label_fine"]),
     "ext_mcrsl": ("binary", ["label_fine"]), "ext_derm7pt": ("binary", ["label_fine"]),
     "ext_asan": ("binary", ["label_fine"]), "ext_isic2019": ("binary", ["label_fine"]),
+    "ext_ddi2": ("binary", ["label_fine", "fst_bucket"]),
     # Derm1M's held-back mycosis fungoides photos and look-alike rashes
     "derm1m_test": ("binary", ["tone", "source"]),
 }

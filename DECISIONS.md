@@ -54,6 +54,7 @@ Frozen in `data/manifest.csv` (`split` column), `data/extra_splits.csv`, `data/e
 | `dermacon_other` | 5,379 | 0 | DermaCon-IN, everyday conditions | test (share called cancer) |
 | `ak_side` | 703 | – | actinic keratoses | share called cancer |
 | `ext_hiba`, `ext_mednode`, `ext_mcrsl`, `ext_derm7pt`, `ext_asan`, `ext_isic2019` | 279, 169, 663, 958, 12,144, 4,995 | 227, 70, 80, 294, 3,982, 2,498 | outside sets: Argentina, the Netherlands, Norway, Italy, Korea, ISIC dermoscopy | test only, never trained on |
+| `ext_ddi2` | 645 | 70 | DDI-2 (Stanford, 550 self-identified Asian patients, histopathology-confirmed; added 28 Nov 2026). Its own benign / malignant flag decides, as for DDI; 19 actinic keratoses left out; 1 near-duplicate of a DDI training photo excluded. 3 photos are also in MIDAS (none in MIDAS training) | test only, never trained on |
 | `derm1m_test` | 536 | 274 | Derm1M's held-back mycosis fungoides photos and look-alike rashes, matched by source and skin tone | test only |
 
 - **The split.** Every dataset trained on is split 60 / 20 / 20 into training, validation and test (section 10). `train` / `val` / `test` is stratified by type of lesion and by dataset.
@@ -75,7 +76,7 @@ Frozen in `data/manifest.csv` (`split` column), `data/extra_splits.csv`, `data/e
   - all 280 HIBA images;
   - 2,141 of the 5,000 ISIC 2019 images (its published ISIC list; ours in `data/weights/dermfm_zero/seen_image_ids.txt`).
 
-  Not in its pretraining: MIDAS, DDI, DermaCon-IN, MED-NODE, MCR-SL, Derm7pt, Asan and Hallym, PAD-UFES-20.
+  Not in its pretraining: MIDAS, DDI, DDI-2, DermaCon-IN, MED-NODE, MCR-SL, Derm7pt, Asan and Hallym, PAD-UFES-20 (DermFM-Zero's model card lists its sources: ISIC, BCN20000, MSKCC, DermNet, Fitzpatrick17k, Derm12345, HIBA and Derm1M's web and literature sources).
 - **Seen sets are reported but decide nothing.** Decisions rest on the unseen ones (section 8).
 
 ## 4. The model: DermFM-Zero
@@ -137,7 +138,7 @@ Each idea gets a letter (PA, PB, …), a config `configs/panderm-idea-<letter>.y
    - An idea that fails is not scored on any test set.
 2. **Step 2, test sets, once** (`scripts/step2.sh <idea>`).
    - Every test-only set is scored and recorded in the ledger, then compared with the reference.
-   - The sets that decide: `midas_test`, `ddi_hold`, `dermacon_test`, MED-NODE, MCR-SL, Derm7pt, Asan and Hallym, the unseen ISIC 2019 images, and the PAD-UFES-20 part of `test`.
+   - The sets that decide: `midas_test`, `ddi_hold`, `dermacon_test`, MED-NODE, MCR-SL, Derm7pt, Asan and Hallym, DDI-2, the unseen ISIC 2019 images, and the PAD-UFES-20 part of `test`.
 3. **Kept** if nothing that decides is lower by a supported amount and at least one is higher by a supported amount.
    - Whether a kept idea becomes the next checkpoint is the user's decision.
    - The first becomes checkpoint 1 (`panderm-c1`), the next `panderm-c2`, and so on. `scripts/adopt_checkpoint.py` renames the idea everywhere (config, runs, results, ledger) and copies its weights to `checkpoints/`.

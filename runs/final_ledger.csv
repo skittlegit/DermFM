@@ -43,3 +43,7 @@ runs/panderm/avg,ext_mcrsl,cd3f211,2026-11-27T13:27:39+00:00
 runs/panderm/avg,ext_derm7pt,cd3f211,2026-11-27T13:27:39+00:00
 runs/panderm/avg,ext_asan,cd3f211,2026-11-27T13:27:39+00:00
 runs/panderm/avg,ext_isic2019,cd3f211,2026-11-27T13:27:39+00:00
+runs/panderm/s0,ext_ddi2,c92dc21,2026-11-27T20:36:26+00:00
+runs/panderm/s1,ext_ddi2,c92dc21,2026-11-27T20:38:43+00:00
+runs/panderm/s2,ext_ddi2,c92dc21,2026-11-27T20:41:15+00:00
+runs/panderm/avg,ext_ddi2,c92dc21,2026-11-27T20:41:24+00:00

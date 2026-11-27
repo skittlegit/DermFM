@@ -14,7 +14,7 @@ REF=${2:-panderm}
 RUN=runs/$EXP; RREF=runs/$REF   # skincancer/paths.py
 EXTRA=${EXTRA:-}
 log() { echo "[$(date +%H:%M)] $*" >> runs/queue.log; }
-EXT="ext_hiba ext_mednode ext_mcrsl ext_derm7pt ext_asan ext_isic2019"
+EXT="ext_hiba ext_mednode ext_mcrsl ext_derm7pt ext_asan ext_isic2019 ext_ddi2"
 FINAL="ddi_hold dermacon_test dermacon_other midas_test milk10k_test $EXT $EXTRA"
 L=$RUN/logs/final.log
 mkdir -p "$RUN/logs" "$RREF/logs"
