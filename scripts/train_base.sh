@@ -12,9 +12,9 @@ export PYTHONUNBUFFERED=1 PYTHONIOENCODING=utf-8
 EXP=panderm
 RUN=runs/$EXP
 LOGS=$RUN/logs
-VAL="val milk10k_val midas_val ddi_val"
-EXT="ext_hiba ext_mednode ext_mcrsl ext_derm7pt ext_asan ext_isic2019 ext_ddi2"
-FINAL="ddi_hold dermacon_test dermacon_other midas_test milk10k_test $EXT"   # as scripts/step2.sh
+VAL="val milk10k_val midas_val ddi_val derm1m_val"
+EXT="ext_hiba ext_mednode ext_mcrsl ext_derm7pt ext_asan ext_isic2019"
+FINAL="ddi_hold dermacon_test dermacon_other midas_test milk10k_test derm1m_test $EXT"   # as scripts/step2.sh
 mkdir -p "$LOGS"
 for s in 0 1 2; do
   if [ -f "$RUN/s$s/summary.json" ]; then echo "[$(date +%H:%M)] $EXP seed $s already done"; continue; fi

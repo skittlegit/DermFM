@@ -537,3 +537,29 @@ def test_blend_averages_two_models_and_guards_test_sets(tmp_path):
     with pytest.raises(SystemExit):                                             # and is looked at once
         make_blend(["panderm-a", "panderm-b"], "panderm-k", ["ddi_hold"], runs_dir, final=True, ledger=ledger)
 
+
+
+def test_extra_set_split_by_patient_60_20_20():
+    """DDI-2-style split (section 12): by patient, stratified by cancer x skin type, near-duplicates
+    of a validation / test image excluded and of a training image kept in training."""
+    import numpy as np
+    import pandas as pd
+    from skincancer.data.split_extra import SETS, split_set
+    rng = np.random.default_rng(0)
+    n = 600
+    df = pd.DataFrame({"image_id": [f"i{k}" for k in range(n)], "group_id": [f"p{k // 2}" for k in range(n)],
+                       "label_cancer": rng.choice(["cancer", "not_cancer"], n, p=[0.15, 0.85]),
+                       "fst_bucket": rng.choice(["I-III", "IV", None], n)})
+    dup_eval, dup_train = np.zeros(n, bool), np.zeros(n, bool)
+    dup_eval[:2], dup_train[2:4] = True, True
+    names, _, strata = SETS["ddi2"]
+    out = split_set(df, names, [0.6, 0.2, 0.2], 2026, dup_eval, dup_train, strata)
+    assert list(out["split"][:2]) == ["excluded"] * 2 and list(out["split"][2:4]) == ["train_extra"] * 2
+    share = out["split"].value_counts(normalize=True)
+    assert abs(share["train_extra"] - 0.6) < 0.03 and abs(share["ddi_val"] - 0.2) < 0.03 and abs(share["ddi_hold"] - 0.2) < 0.03
+    assert pd.DataFrame({"g": df["group_id"], "s": out["split"]}).groupby("g")["s"].nunique().max() == 1
+
+
+def test_new_validation_parts_are_not_test_only():
+    from skincancer.runs import is_test_only
+    assert not is_test_only("derm1m_val") and not is_test_only("ddi_val") and is_test_only("ddi_hold")

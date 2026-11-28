@@ -12,7 +12,7 @@ EXP=${EXP:-panderm-idea-$LETTER}   # configs/<EXP>.yaml
 CFG=configs/$EXP.yaml
 REF=${REF:-panderm}
 SEEDS=${SEEDS:-"0 1 2"}
-VAL=${VAL:-"val milk10k_val midas_val ddi_val"}   # the step 1 sets (DECISIONS.md, sections 8 and 10)
+VAL=${VAL:-"val milk10k_val midas_val ddi_val derm1m_val"}   # the step 1 sets (DECISIONS.md, sections 8 and 10)
 RUN=runs/$EXP   # skincancer/paths.py
 LOGS=$RUN/logs
 mkdir -p "$LOGS"

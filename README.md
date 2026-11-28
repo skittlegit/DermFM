@@ -2,11 +2,13 @@
 
 Skin cancer detection from clinical skin photos: the model tells whether a photo shows a skin cancer. This repository fine-tunes **DermFM-Zero** on clinical photos. DermFM-Zero is PanDerm's ViT-L/16 (Yan et al., Nature Medicine 2025) trained further by the same authors on dermatology image-text pairs (Yan et al., arXiv 2602.10624, 2026). Its weights are gated and CC BY-NC-ND 4.0, and they are never redistributed.
 
-The model trains on about 15,000 photos from five sources (60% of each). It is tested on:
+The model trains on about 16,300 photos from seven sources (60% of each). It is tested on:
 - held-back photos from those sources;
-- MIDAS (Stanford) and DDI (Stanford, all skin types);
+- MIDAS (Stanford) and DDI (Stanford, all skin types; with DDI-2, Asian patients, as one DDI);
 - DermaCon-IN (India);
 - six outside sets it never trains on: HIBA (Argentina), MED-NODE (Netherlands), MCR-SL (Norway), Derm7pt (Italy), Asan and Hallym (Korea), ISIC 2019.
+
+**Being retrained (28 Nov 2026):** DDI-2 and Derm1M's mycosis fungoides photos joined training, and DDI and DDI-2 are one DDI (DECISIONS.md, section 12). The scores below are the previous base model's, which trained on neither.
 
 This is a research prototype, not a diagnostic tool.
 
@@ -38,7 +40,8 @@ This is a research prototype, not a diagnostic tool.
   | DDI-2 (added 28 Nov 2026) | 645 (70) | 0.756 [0.699, 0.810] | – |
 
   Against the old split on the same photos, the new one is clearly lower only on MED-NODE and Derm7pt, the two melanoma-against-mole sets: there, all three new seeds score below all three old ones. On the other outside sets the change is within the spread between single seeds (up to 0.05). MIDAS and DDI have new test photos, so their scores above are not comparable with the old ones; on the new test photos neither model trained on (187 MIDAS, 104 DDI), the new split is better: MIDAS 0.816 against 0.789, DDI 0.773 against 0.737, with every new seed above every old one. Training fell from 18,186 to 14,924 photos; MILK10k's training melanomas went from 448 to 268 and its moles from 1,043 to 624.
-- **Next:** partial fine-tuning, ideas PA, PB and PC (only the top 2, 4 or 8 of 24 blocks train; section 11). The first idea kept becomes checkpoint 1.
+- **Partial fine-tuning (ideas PA, PB, PC; section 11):** none kept. Training only the top 2, 4 or 8 of 24 blocks was no better on MIDAS and clearly worse on DDI's held-out photos (PB 0.757, PC 0.739, against 0.778).
+- **Next:** the base model retrained with DDI-2 and Derm1M (section 12), then a fixed blend with DermFM-Zero's text side, checked on `ddi_val`.
 
 **Images it has already seen.** DermFM-Zero's pretraining included Fitzpatrick17k, all of HIBA and part of ISIC 2019 (DECISIONS.md, section 3). Scores on those are optimistic and decide nothing; for ISIC 2019, only its unseen images decide anything (section 8).
 
@@ -66,11 +69,14 @@ The label map, manifest, near-duplicate groups and splits are committed (`data/`
 | Fitzpatrick17k | training, validation, test | github.com/mattgroh/fitzpatrick17k: `python -m skincancer.data.download_fitzpatrick17k` |
 | PAD-UFES-20 | training, validation, test | Mendeley Data; merge `imgs_part_*` into `images/` |
 | MRA-MIDAS | 40% training, 30% validation, 30% test, by patient | Stanford AIMI on Redivis: `python -m skincancer.data.download_midas` |
-| DDI | a quarter training, a quarter validation, half test | Stanford AIMI (request access); never shown in figures |
-| MILK10k (clinical close-ups) | training only | ISIC Archive, doi:10.34970/648456: `python -m skincancer.data.extra milk10k` |
+| DDI | training, validation, test, by near-duplicate group | Stanford AIMI (request access); never shown in figures |
+| DDI-2 | training, validation, test, by patient; joins DDI's validation and test parts | Stanford AIMI on Redivis (request access): `python -m skincancer.data.download_ddi2`, then `python -m skincancer.data.extra ddi2`; never shown in figures or shared |
+| MILK10k (clinical close-ups) | training, validation, test | ISIC Archive, doi:10.34970/648456: `python -m skincancer.data.extra milk10k` |
 | DermaCon-IN | test only | Harvard Dataverse: `python -m skincancer.data.download_dermacon_in` |
 | HIBA, MED-NODE, MCR-SL, Derm7pt, Asan and Hallym, ISIC 2019 | test only, never trained on | `python -m skincancer.data.extra --help`, then `python -m skincancer.data.external` |
-| Derm1M (mycosis fungoides and look-alike rashes) | built for training; its held-back part is test only | Hugging Face, gated: `python -m skincancer.data.download_derm1m`, then `python -m skincancer.data.derm1m` |
+| Derm1M (mycosis fungoides and look-alike rashes) | training, validation (reported only), test | Hugging Face, gated: `python -m skincancer.data.download_derm1m`, then `python -m skincancer.data.derm1m` |
+
+MILK10k, Derm1M and DDI-2 live in `data/extra/` (not committed) and are split 60 / 20 / 20 by `python -m skincancer.data.split_extra` into `data/extra_splits.csv`.
 
 ## Train and evaluate
 

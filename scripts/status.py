@@ -60,12 +60,23 @@ def report(runs_dir: Path = Path("runs"), log_lines: int = 8, queue_running: boo
             per_seed = (sum(epochs_run) / len(epochs_run) if epochs_run else p["planned"]) * p["secs"]
             line += f"; then {', '.join(rest)} (about {fmt(per_seed * len(rest))})"
         out.append(line)
+    log = runs_dir / "queue.log"
+    lines = ([l.rstrip() for l in log.read_text(encoding="utf-8", errors="replace").splitlines() if l.startswith("[")]
+             if log.exists() else [])
+    # Training deletes last.pt when it ends, then scores the validation sets (about 15 min): the
+    # queue's last line is still "train <exp> seed <n>" and the seed has its summary.json.
+    if not out and queue_running and lines and " train " in lines[-1]:
+        exp, seed = lines[-1].split(" train ", 1)[1].split(" seed ")
+        sdir = runs_dir / exp / f"s{seed.strip()}"
+        if (sdir / "summary.json").exists():
+            s = json.loads((sdir / "summary.json").read_text())
+            n = len(list((sdir / "preds").glob("*.csv"))) if (sdir / "preds").exists() else 0
+            out.append(f"{exp} s{seed.strip()}: training done ({s['epochs_run']} epochs, best epoch {s['best']['epoch']}),"
+                       f" scoring the validation sets ({n} written so far)")
     if not out:
         out.append("no seed is in progress")
-    log = runs_dir / "queue.log"
-    if log.exists():
-        tail = [l.rstrip() for l in log.read_text(encoding="utf-8", errors="replace").splitlines()
-                if l.startswith("[")][-log_lines:]
+    if lines:
+        tail = lines[-log_lines:]
         out += ["", f"last lines of {log.as_posix()}:"] + ["  " + l for l in tail]
     return "\n".join(out)
 

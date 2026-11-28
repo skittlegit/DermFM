@@ -29,3 +29,6 @@ data/weights/
 
 # contact sheets with patient images: never commit
 reports/
+
+# personal Claude Code settings
+.claude/settings.local.json

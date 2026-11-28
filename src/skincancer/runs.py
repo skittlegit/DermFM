@@ -49,8 +49,10 @@ def classes_of(cfg: dict) -> list[str]:
 
 
 EXTERNAL = Path("data/external.csv")   # outside test sets, split ext_<name> (data/external.py)
-DERM1M = Path("data/extra/derm1m_mf.csv")   # its held-back part, split derm1m_test (data/derm1m.py)
-MILK10K = Path("data/extra/milk10k.csv")   # its validation and test parts (data/split_extra.py)
+# extra sets whose validation and test parts are evaluated (data/split_extra.py): MILK10k's milk10k_val
+# and milk10k_test, Derm1M's derm1m_val and derm1m_test, DDI-2's ddi_val and ddi_hold (section 12)
+EXTRA_EVALUATED = [Path("data/extra/milk10k.csv"), Path("data/extra/derm1m_mf.csv"), Path("data/extra/ddi2.csv")]
+NOT_EVALUATED = {"train_extra", "excluded", "derm1m_spare"}
 TEST_ONLY = {"ddi_test", "ddi_hold", "dermacon_test", "dermacon_other", "midas_test", "derm1m_test", "milk10k_test"}
 
 
@@ -59,19 +61,17 @@ def is_test_only(split: str) -> bool:
 
 
 def read_manifest(path) -> pd.DataFrame:
-    """The manifest, with the outside test sets (data/external.csv), MILK10k's validation and test
-    parts (milk10k_val, milk10k_test; section 10) and Derm1M's held-back test part appended when they
-    exist. The extra sets' training parts stay out: they are loaded by data.extra_train."""
+    """The manifest, with the outside test sets (data/external.csv) and the validation and test parts
+    of the extra sets (EXTRA_EVALUATED, split by data/split_extra.py) appended when they exist. The
+    extra sets' training parts stay out: they are loaded by data.extra_train."""
     from .data.extra import with_extra_splits
     parts = [pd.read_csv(path, low_memory=False)]
     if EXTERNAL.exists():
         parts.append(pd.read_csv(EXTERNAL, low_memory=False))
-    if MILK10K.exists():
-        m = with_extra_splits(pd.read_csv(MILK10K, low_memory=False))
-        parts.append(m[m["split"].isin(["milk10k_val", "milk10k_test"])])
-    if DERM1M.exists():
-        d = pd.read_csv(DERM1M, low_memory=False)
-        parts.append(d[d["split"] == "derm1m_test"])
+    for table in EXTRA_EVALUATED:
+        if table.exists():
+            d = with_extra_splits(pd.read_csv(table, low_memory=False))
+            parts.append(d[~d["split"].isin(NOT_EVALUATED)])
     return pd.concat(parts, ignore_index=True)
 
 

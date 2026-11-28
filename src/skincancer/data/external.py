@@ -9,8 +9,9 @@ manifest (runs.read_manifest joins the two). A photo that near-duplicates any tr
 perceptual-hash and embedding checks as the manifest (configs/data.yaml, dedup).
 
 Sets: HIBA (Argentina, clinical photos, biopsied), MED-NODE (Groningen), MCR-SL (Norway), Derm7pt clinical photos, Asan and Hallym (Korea; 99 px thumbnails, biopsied only),
-the ISIC 2019 subsample already on disk (dermoscopy: a different kind of image), and DDI-2
-(Stanford, Asian patients, histopathology-confirmed).
+and the ISIC 2019 subsample already on disk (dermoscopy: a different kind of image).
+`ddi2_rows` reads DDI-2 (Stanford, Asian patients, histopathology-confirmed), an outside set until
+28 Nov 2026 and now trained on: data.extra builds data/extra/ddi2.csv from it (DECISIONS.md, section 12).
 """
 from __future__ import annotations
 
@@ -24,7 +25,7 @@ import pandas as pd
 from ..config import load_data_config
 from ..labels import CANCER_TYPES, TUMOUR, map_diagnosis
 from .dedup import cosine_pairs, embed, hash_pairs, phash_ints
-from .extra import CLINICAL_TYPES, asan_rows, derm7pt_rows, isic2019_rows, isic_binary, load_extra
+from .extra import TRAINED_EXTRAS, CLINICAL_TYPES, asan_rows, derm7pt_rows, isic2019_rows, isic_binary, load_extra
 
 OUT = Path("data/external.csv")
 TRAIN_SPLITS = ["train", "midas_train", "ddi_train", "ddi_val"]
@@ -188,7 +189,7 @@ def builders(root: Path) -> dict:
         "derm7pt": lambda: _from_extra(derm7pt_rows, root, "derm7pt", False),
         "asan": lambda: _from_extra(asan_rows, root, "asan", False),
         "isic2019": lambda: _from_extra(isic2019_rows, root, "isic2019", True),   # the 5,000 on disk
-        "ddi2": lambda: ddi2_rows(root),
+        # DDI-2 was an outside set until 28 Nov 2026; it is now trained on (data/extra/ddi2.csv, section 12)
     }
     return {k: v for k, v in out.items() if (root / {"derm7pt": "derm7pt", "asan": "asan_hallym"}.get(k, k)).exists()}
 
@@ -207,7 +208,7 @@ def build(cfg: dict, only: list[str] | None = None) -> pd.DataFrame:
     ext = pd.concat(parts, ignore_index=True)
     manifest = pd.read_csv(cfg["manifest"], low_memory=False)
     train = pd.concat([manifest[manifest["split"].isin(TRAIN_SPLITS)][["path"]],
-                       load_extra(["milk10k"], "label_cancer", ["not_cancer", "cancer"])[["path"]]], ignore_index=True)
+                       load_extra(TRAINED_EXTRAS, "label_cancer", ["not_cancer", "cancer"])[["path"]]], ignore_index=True)
     paths = [root / p for p in ext["path"]] + [root / p for p in train["path"]]
     n = len(ext)
     dup = np.zeros(n, bool)
@@ -231,7 +232,7 @@ def recheck(cfg: dict) -> pd.DataFrame:
     root = Path(cfg["data_root"])
     manifest = pd.read_csv(cfg["manifest"], low_memory=False)
     train = pd.concat([manifest[manifest["split"].isin(TRAIN_SPLITS)][["path"]],
-                       load_extra(["milk10k"], "label_cancer", ["not_cancer", "cancer"])[["path"]]], ignore_index=True)
+                       load_extra(TRAINED_EXTRAS, "label_cancer", ["not_cancer", "cancer"])[["path"]]], ignore_index=True)
     live = ext.index[ext["split"] != "excluded"]
     paths = [root / p for p in ext.loc[live, "path"]] + [root / p for p in train["path"]]
     n = len(live)
