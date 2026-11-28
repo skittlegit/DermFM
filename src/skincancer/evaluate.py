@@ -26,8 +26,8 @@ EVAL_SETS = {
     "val": ("binary", ["dataset", "label_fine"]),
     "test": ("binary", ["dataset", "label_fine"]),
     "ddi_test": ("binary", []),                   # all of DDI, before it was split (no current model scores it)
-    "ddi_hold": ("binary", []),                   # DDI's held-out half, test only (DECISIONS.md, section 2)
-    "ddi_val": ("binary", []),                    # DDI validation, a quarter of DDI
+    "ddi_hold": ("binary", ["dataset"]),          # DDI and DDI-2's test fifths, test only (DECISIONS.md, section 12)
+    "ddi_val": ("binary", ["dataset"]),           # DDI and DDI-2's validation fifths
     "midas_val": ("binary", ["label_fine"]),      # outside validation: never trained on, used to choose models
     "midas_test": ("binary", ["label_fine"]),     # biopsy-proven clinical photos, Stanford
     "milk10k_val": ("binary", ["label_fine"]),    # MILK10k's validation fifth (DECISIONS.md, section 10)
@@ -39,7 +39,8 @@ EVAL_SETS = {
     "ext_hiba": ("binary", ["label_fine"]), "ext_mednode": ("binary", ["label_fine"]),
     "ext_mcrsl": ("binary", ["label_fine"]), "ext_derm7pt": ("binary", ["label_fine"]),
     "ext_asan": ("binary", ["label_fine"]), "ext_isic2019": ("binary", ["label_fine"]),
-    # Derm1M's held-back mycosis fungoides photos and look-alike rashes
+    # Derm1M's mycosis fungoides photos and look-alike rashes: validation and test fifths (section 12)
+    "derm1m_val": ("binary", ["tone", "source"]),
     "derm1m_test": ("binary", ["tone", "source"]),
 }
 # Cancers and the benign tumours that resemble them: the hard part of the task.

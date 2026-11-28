@@ -42,6 +42,8 @@ splits:
   ddi: [0.80, 0.20]               # ddi_train / ddi_hold (test only), by group, stratified by cancer x skin type
   ddi_val: [0.75, 0.25]           # that ddi_train split again into ddi_train / ddi_val, the same way
   milk10k: [0.60, 0.20, 0.20]     # train_extra / milk10k_val / milk10k_test, by lesion, stratified by type of lesion
+  derm1m_mf: [0.60, 0.20, 0.20]   # train_extra / derm1m_val / derm1m_test, by source group, stratified by cancer x skin tone
+  ddi2: [0.60, 0.20, 0.20]        # train_extra / ddi_val / ddi_hold (joining DDI's), by patient, stratified by cancer x skin type
 
 dedup:                         # calibrated by eye on real pairs
   phash_max_distance: 2        # Hamming distance on 64-bit pHash; >=4 collides on unrelated lesions

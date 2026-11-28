@@ -48,19 +48,19 @@ Frozen in `data/manifest.csv` (`split` column), `data/extra_splits.csv`, `data/e
 | `val` | 3,592 | 636 | the same sources | choosing the epoch |
 | `test` | 3,591 | 636 | the same sources | test |
 | `midas_train` / `midas_val` / `midas_test` | 825 / 278 / 277 | 479 / 162 / 161 | MRA-MIDAS clinical photos (Stanford, biopsy-confirmed), by patient | training / validation / test |
-| `ddi_train` / `ddi_val` / `ddi_hold` | 391 / 132 / 133 | 101 / 35 / 35 | DDI (Stanford, biopsy-confirmed, skin types I–VI), by near-duplicate group | training / validation / test |
+| `ddi_train` / `ddi_val` / `ddi_hold` | 391 / 132 / 133 | 101 / 35 / 35 | DDI (Stanford, biopsy-confirmed, skin types I–VI), by near-duplicate group; DDI-2's parts are added to `ddi_val` and `ddi_hold` (261 and 263 photos, 50 cancers each; section 12) | training / validation / test |
 | `train_extra` (MILK10k) / `milk10k_val` / `milk10k_test` | 2,939 / 981 / 981 | 2,170 / 724 / 724 | MILK10k's biopsied clinical close-ups from five centres, by lesion (`data/extra_splits.csv`) | training / validation / test |
 | `dermacon_test` | 65 | 19 | DermaCon-IN (India), tumours | test |
 | `dermacon_other` | 5,379 | 0 | DermaCon-IN, everyday conditions | test (share called cancer) |
 | `ak_side` | 703 | – | actinic keratoses | share called cancer |
 | `ext_hiba`, `ext_mednode`, `ext_mcrsl`, `ext_derm7pt`, `ext_asan`, `ext_isic2019` | 279, 169, 663, 958, 12,144, 4,995 | 227, 70, 80, 294, 3,982, 2,498 | outside sets: Argentina, the Netherlands, Norway, Italy, Korea, ISIC dermoscopy | test only, never trained on |
-| `derm1m_test` | 536 | 274 | Derm1M's held-back mycosis fungoides photos and look-alike rashes, matched by source and skin tone | test only |
+| `ext_ddi2` | – | – | DDI-2 was an outside set from 28 Nov 2026 (645 photos, 70 cancers; base model 0.756) until it joined training the same day (section 12) | – |
+| `derm1m_val` / `derm1m_test` | 340 / 340 | 170 / 170 | Derm1M's mycosis fungoides photos and look-alike rashes, matched by source and skin tone; its training part is 1,016 photos (section 12) | validation (reported, decides nothing) / test |
 
 - **The split.** Every dataset trained on is split 60 / 20 / 20 into training, validation and test (section 10). `train` / `val` / `test` is stratified by type of lesion and by dataset.
 - **DDI** is split by near-duplicate group, stratified by cancer and skin type.
 - **Extra training-only sets** (`data/extra/`, `data.extra_train`):
-  - **In use:** MILK10k's biopsied clinical close-ups from five centres: its training part (2,939 photos; section 10).
-  - **Built and available:** Derm1M's caption-labelled mycosis fungoides photos and matched rashes (`derm1m_mf`; 574 / 586, each photo looked at, `data/derm1m_review.csv`). Their held-back part is `derm1m_test`.
+  - **In use:** MILK10k's biopsied clinical close-ups from five centres: its training part (2,939 photos; section 10). Since 28 Nov (section 12) also DDI-2's (385) and Derm1M's caption-labelled mycosis fungoides photos and matched rashes (`derm1m_mf`, 1,016; each photo looked at, `data/derm1m_review.csv`).
 - **Known limits:**
   - 70% of PAD-UFES-20 photos are cancer against 13% of Fitzpatrick17k's, and the two are different kinds of photo (smartphone against atlas). A network can score well by recognising the kind of photo. So `val` is scored within each source (section 6), and the outside sets are the real check.
   - Most `not_cancer` images are rashes, which look little like a tumour. The breakdown by lesion type shows the hard part: a cancer against a benign tumour that resembles it.
@@ -75,7 +75,7 @@ Frozen in `data/manifest.csv` (`split` column), `data/extra_splits.csv`, `data/e
   - all 280 HIBA images;
   - 2,141 of the 5,000 ISIC 2019 images (its published ISIC list; ours in `data/weights/dermfm_zero/seen_image_ids.txt`).
 
-  Not in its pretraining: MIDAS, DDI, DermaCon-IN, MED-NODE, MCR-SL, Derm7pt, Asan and Hallym, PAD-UFES-20.
+  Not in its pretraining: MIDAS, DDI, DDI-2, DermaCon-IN, MED-NODE, MCR-SL, Derm7pt, Asan and Hallym, PAD-UFES-20 (DermFM-Zero's model card lists its sources: ISIC, BCN20000, MSKCC, DermNet, Fitzpatrick17k, Derm12345, HIBA and Derm1M's web and literature sources).
 - **Seen sets are reported but decide nothing.** Decisions rest on the unseen ones (section 8).
 
 ## 4. The model: DermFM-Zero
@@ -204,3 +204,23 @@ Gradient checkpointing is off for the three ideas: with the lower blocks frozen,
 **Order** (`bash scripts/queue.sh start base a:unseen b:unseen c:unseen`): the base model first (section 10), then PA, PB and PC, three seeds each. About 2 hours of training per idea, plus step 2 for each that passes.
 
 **PanDerm's own fine-tuning recipe** (full fine-tuning, never run; in the backups of section 9) is on hold: the user chose partial fine-tuning first.
+
+**Results (28 Nov 2026).** None is kept. PA failed step 1 (`midas_val` -0.005, `ddi_val` -0.014). PB (`midas_val` +0.003, `ddi_val` -0.018) and PC (`midas_val` -0.007, `ddi_val` +0.029) passed it with gains inside the noise, and were scored on the test sets once. With the seed-range reading (a change is clear only when every seed of one model is on the same side of every seed of the other), both are clearly lower than the base model on `ddi_hold` (PB 0.757, PC 0.739, base 0.778); PB is also clearly lower on `milk10k_test` (0.885 against 0.900) and clearly higher on MED-NODE (0.942 against 0.917). Everything else is within the spread between seeds. The base model's lower blocks barely move in full fine-tuning (0.04 to 0.18% of their size, against 0.35% for the top block), so freezing them changes little. Their runs are kept.
+
+## 12. DDI-2 and Derm1M join training; DDI and DDI-2 are one DDI (28 Nov 2026)
+
+**Decided by the user (28 Nov):** "if we are adding derm1m, milk10k, ddi-2 i think itll be better if we maintain 60/20/20 split its fine if it reduces the test set; combine ddi and ddi2 as a single ddi". The aim is DDI, where the base model is weakest: on `ddi_val` it gave DDI's cancers a mean probability of 0.54 against 0.85 for MIDAS's, and a third of DDI's cancers are rare cancers (mycosis fungoides, Kaposi sarcoma) that training held only about 220 of.
+
+| Set | Training (cancers) | Validation | Test |
+| --- | --- | --- | --- |
+| DDI-2 (data/extra/ddi2.csv), by patient, stratified by cancer x skin type | 385 (40) | 129 (15), in `ddi_val` | 130 (15), in `ddi_hold` |
+| Derm1M mycosis fungoides and matched rashes (data/extra/derm1m_mf.csv), by source group, stratified by cancer x skin tone | 1,016 (508) | 340 (170), `derm1m_val` | 340 (170), `derm1m_test` |
+| MILK10k | unchanged: 2,939 / 981 / 981 | | |
+
+- **One DDI.** DDI's own split is unchanged (391 / 132 / 133). DDI-2 is split 60 / 20 / 20 by patient and its validation and test parts are added to `ddi_val` and `ddi_hold`, which now hold 261 photos (50 cancers) and 263 (50). Both are reported by dataset too. DDI-2 keeps `dataset: ddi2`, so the sampling balances cancer and not cancer inside each of the two.
+- **DDI-2 is no longer an outside set.** `ext_ddi2` is gone from data/external.csv; its one score (base model, 0.756) is in section 2's history. Two DDI-2 photos near-duplicate MIDAS validation or test photos and are excluded; one near-duplicates a DDI training photo and is excluded too (the extra-set check counts DDI's and MIDAS's training parts as evaluation images, which only costs that photo). 19 actinic keratoses stay out.
+- **Derm1M.** Its photos already passed the near-duplicate checks against every training, validation and test image when it was built; `derm1m_spare` (unmatched rashes) stays unused. Derm1M's web and literature sources were in DermFM-Zero's pretraining (section 3), so `derm1m_val` and `derm1m_test` are optimistic and decide nothing; `derm1m_val` is reported in step 1 but does not stop training. Labels come from captions, not biopsies.
+- **How.** `python -m skincancer.data.extra ddi2` builds DDI-2's table from `external.ddi2_rows`; `python -m skincancer.data.split_extra` splits all three extra sets (data/extra_splits.csv; MILK10k's rows came out identical); `python -m skincancer.data.external --recheck` excludes outside photos that near-duplicate a new training photo: none of the 19,208 does (16,457 training images compared), so the six outside sets are the same photos as before. `data.extra_train: [milk10k, derm1m_mf, ddi2]`.
+- **What it costs.** The licence of DDI-2 allows research use only and forbids sharing; training on it is the user's call (28 Nov). Its metadata stays on this machine: data/extra/ddi2.csv is never committed.
+- **Everything is retrained.** The base model trained without DDI-2 and Derm1M, and `ddi_val` and `ddi_hold` are other photos now, so its scores do not carry over. As in section 10, the old base model and the ideas PA, PB and PC move to backups, the ledger starts again (the old one kept), and `panderm` is retrained and scored once on every test-only set, `derm1m_test` included.
+- **DermFM-Zero's text side** (zero-shot: the photo against descriptions of 12 cancers and 20 conditions that are not, fixed before any score was seen) was scored on the validation sets: 0.734 on `midas_val`, 0.663 on DDI's part of `ddi_val`, below the base model everywhere. Blended at a fixed 20% (standardised logits) with the retrained base model, it is checked on the new `ddi_val`; no training.

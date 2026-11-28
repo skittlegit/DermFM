@@ -26,6 +26,12 @@ clinical photos from two Korean hospitals, published only as contact sheets of 9
 thumbnails, one sheet per diagnosis; the download cuts them into single photos. Only photos
 marked as biopsied are used, and a fixed subsample of 2,500 cancers and 2,500 not cancer.
     python -m skincancer.data.extra asan --download && python -m skincancer.data.extra asan
+
+DDI-2 (Stanford AIMI on Redivis, research use only, never shown in figures or shared): photos of
+Asian patients, histopathology-confirmed (data/download_ddi2.py; rows from external.ddi2_rows).
+Trained on since 28 Nov 2026; split 60 / 20 / 20 by patient, and its validation and test parts join
+DDI's ddi_val and ddi_hold (data/split_extra.py; DECISIONS.md, section 12).
+    python -m skincancer.data.extra ddi2
 """
 from __future__ import annotations
 
@@ -42,6 +48,7 @@ from .dedup import cosine_pairs, embed, hash_pairs, phash_ints
 EXTRA_DIR = Path("data/extra")
 EXTRA_SPLIT = "train_extra"
 NOT_EVALUATION = {"train", "excluded"}   # duplicates of these cannot leak into a score
+TRAINED_EXTRAS = ["milk10k", "derm1m_mf", "ddi2"]   # the extra sets the base model trains on (configs/panderm.yaml)
 
 
 def derm7pt_rows(root: Path) -> pd.DataFrame:
@@ -445,8 +452,9 @@ def drop_eval_duplicates(extra: pd.DataFrame, manifest: pd.DataFrame, root: Path
 
 def build(name: str, cfg: dict, check_duplicates: bool = True) -> pd.DataFrame:
     root = Path(cfg["data_root"])
+    from .external import ddi2_rows   # external imports this module
     df = {"derm7pt": derm7pt_rows, "milk10k": milk10k_rows, "isic2019": isic2019_rows,
-          "asan": asan_rows}[name](root)
+          "asan": asan_rows, "ddi2": ddi2_rows}[name](root)
     df["exclude_reason"] = pd.Series(np.nan, index=df.index, dtype=object)
     df.loc[df["label_binary"].isna(), "exclude_reason"] = "no_cancer_label"
     if "in_subsample" in df:
@@ -486,7 +494,7 @@ def load_extra(names: list[str], label_col: str, classes: list[str], extra_dir: 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("name", choices=["derm7pt", "milk10k", "isic2019", "asan", "hiba", "mednode", "mcrsl"])
+    ap.add_argument("name", choices=["derm7pt", "milk10k", "isic2019", "asan", "hiba", "mednode", "mcrsl", "ddi2"])
     ap.add_argument("--download", action="store_true", help="milk10k, isic2019, asan, hiba, mednode, mcrsl: fetch the tables and photos, then stop")
     ap.add_argument("--data-config", default="configs/data.yaml")
     args = ap.parse_args(argv)
