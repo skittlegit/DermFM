@@ -36,19 +36,31 @@ def class_weights(counts: np.ndarray, weighting: str) -> np.ndarray:
     return w / (w * pi).sum()
 
 
-def sample_weights(df: pd.DataFrame, mode: str, label_col: str) -> np.ndarray | None:
+def sample_weights(df: pd.DataFrame, mode: str, label_col: str,
+                   dataset_weight: dict | None = None) -> np.ndarray | None:
     """Per-image sampling weights for training (mean 1), or None for one plain pass per epoch.
 
     source_class: inside each dataset, cancer and not cancer are drawn equally often, so the
-    kind of photo no longer predicts the class. A dataset keeps its share of the draws."""
+    kind of photo no longer predicts the class. A dataset keeps its share of the draws.
+    dataset_weight: {dataset: factor} multiplies that dataset's share (0.5 = drawn half as often);
+    the other datasets fill the rest in proportion. Every photo stays in training (DECISIONS.md, section 14)."""
     if mode == "none":
+        if dataset_weight:
+            raise ValueError("train.dataset_weight needs train.sampling: source_class")
         return None
     if mode != "source_class":
         raise ValueError(f"unknown train.sampling {mode!r}")
+    unknown = set(dataset_weight or {}) - set(df["dataset"])
+    if unknown:
+        raise ValueError(f"train.dataset_weight names datasets not in training: {sorted(unknown)}")
     w = np.zeros(len(df))
     for _, cell in df.groupby(["dataset", label_col]):
-        in_dataset = df["dataset"] == cell["dataset"].iloc[0]
-        w[cell.index] = in_dataset.sum() / df.loc[in_dataset, label_col].nunique() / len(cell)
+        name = cell["dataset"].iloc[0]
+        in_dataset = df["dataset"] == name
+        factor = float((dataset_weight or {}).get(name, 1.0))
+        if factor <= 0:
+            raise ValueError(f"train.dataset_weight[{name!r}] must be above 0 (every photo stays in training)")
+        w[cell.index] = factor * in_dataset.sum() / df.loc[in_dataset, label_col].nunique() / len(cell)
     return w / w.mean()
 
 
@@ -167,7 +179,7 @@ def train(cfg: dict) -> dict:
         raise ValueError(f"empty class in training data: {dict(zip(classes, counts))}")
     weights = class_weights(counts, t["class_weighting"])
     train_df = train_df.reset_index(drop=True)
-    sampling = sample_weights(train_df, t.get("sampling", "none"), label_col)
+    sampling = sample_weights(train_df, t.get("sampling", "none"), label_col, t.get("dataset_weight"))
     if sampling is not None and t["class_weighting"] != "none":
         raise ValueError("train.sampling already balances the classes: set train.class_weighting to none")
     select_metric = t.get("select_metric", "auc")

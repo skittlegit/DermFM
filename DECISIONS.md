@@ -260,3 +260,15 @@ Both on the validation sets only, against the retrained `panderm` (seed average)
 
 - **The text-side blend** (section 12: DermFM-Zero's zero-shot score, 20% on logits standardised once over all validation sets): no gain on `midas_val` (+0.002, [−0.012, +0.016]) or combined `ddi_val` (−0.001, [−0.024, +0.022]), and lower on DDI-2's part (−0.026) and on dark skin. On its own the text side is near chance there (0.564 on DDI-2's part, 0.525 on dark skin). Its one gain, `derm1m_val` (+0.030), does not count: DermFM-Zero's text side was trained on Derm1M's own image–caption pairs. **Dropped by the user (29 Nov): "drop it too much loss on ddi".**
 - **More test-time views:** the 8 orientations (the 4 flips in use, and the same after a 90-degree turn) at three scales (shorter side 224, 256 and 288, then the 224 centre crop), 24 views against the 4 in use. Re-scoring with the 4 views in use reproduced the saved predictions exactly. No gain: `midas_val` −0.004 [−0.011, +0.004], combined `ddi_val` +0.004 [−0.012, +0.020], seed by seed inside the spread of the runs; at the 90% threshold it raises false alarms (`midas_val` 32.8% to 36.2%, `ddi_val` 36.0% to 39.8%) with the same missed cancers. The turned views lower dark skin (0.659 to 0.631); clinical photos keep their orientation and training never turns them. The flips alone at three scales were not chosen beforehand and are within 0.001 of the 4 views on the sets that decide. **The 4 flips stay.**
+
+## 14. Idea PD: Derm1M drawn half as often (29 Nov 2026)
+
+**Asked for by the user (29 Nov):** a way to win back mycosis fungoides on dark skin (section 12) without removing Derm1M, keeping the 60 / 20 / 20 split ("i want this split ratio to stay"); then "yeah do it". Written before training.
+
+- **What changes** (`configs/panderm-idea-d.yaml`): `train.dataset_weight: {derm1m: 0.5}`. Derm1M's share of each epoch's draws falls from 6.2% to 3.2%; the other datasets take up the rest in proportion (Fitzpatrick17k 60.2% to 62.1%, MILK10k 18.0% to 18.6%, DDI and DDI-2 about 2.4% each). Cancer and not cancer stay balanced inside every dataset.
+- **What does not change:** the split. All 1,016 of Derm1M's training photos stay in training and can be drawn every epoch; its 340 validation and 340 test photos are the same, so every comparison is photo for photo.
+- **The code:** `train.dataset_weight` is back in `train.sample_weights` (removed on 26 Nov as dead code; section 9 of the old splits). It refuses a dataset not in training, a factor of 0 or below (a photo would leave training), and use without `train.sampling: source_class`. Tested in `tests/test_units.py`.
+- **Judged by section 8** against `panderm`, step 1 rule `unseen` (as for PA, PB and PC: `midas_val` and combined `ddi_val`). Also reported, deciding nothing: DDI's part of `ddi_val` on skin types V–VI (10 cancers, 8 of them mycosis fungoides), DDI-2's part and `derm1m_val`.
+- **Why 0.5:** half is the smallest change that should show; there is no principled value, and the user is asked before any other.
+- **Cost:** three seeds, about 5 hours; if step 1 passes, every test set once (about 2 hours).
+

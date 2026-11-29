@@ -9,6 +9,7 @@ Letters start again at PA on the 60 / 20 / 20 splits of 27 Nov 2026 (DECISIONS.m
 | PA | Partial fine-tuning: only the top 2 of 24 blocks (with the final norm) and the head train | Queued (27 Nov 2026); DECISIONS.md, section 11 |
 | PB | Partial fine-tuning: the top 4 blocks | Queued; section 11 |
 | PC | Partial fine-tuning: the top 8 blocks | Queued; section 11 |
+| PD | Derm1M's training photos drawn half as often (the 60 / 20 / 20 split unchanged) | Training (29 Nov 2026); DECISIONS.md, section 14 |
 
 ## How to read the scores
 
