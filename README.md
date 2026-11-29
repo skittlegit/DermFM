@@ -8,8 +8,6 @@ The model trains on about 16,300 photos from seven sources (60% of each). It is 
 - DermaCon-IN (India);
 - six outside sets it never trains on: HIBA (Argentina), MED-NODE (Netherlands), MCR-SL (Norway), Derm7pt (Italy), Asan and Hallym (Korea), ISIC 2019.
 
-**Being retrained (28 Nov 2026):** DDI-2 and Derm1M's mycosis fungoides photos joined training, and DDI and DDI-2 are one DDI (DECISIONS.md, section 12). The scores below are the previous base model's, which trained on neither.
-
 This is a research prototype, not a diagnostic tool.
 
 **Team:** Ankita Vemavarapu, Aeleni Deepak Reddy and Ranganaini Sai Ruchir. **Supervisor:** Dr. Anjli Varghese.
@@ -21,27 +19,30 @@ This is a research prototype, not a diagnostic tool.
 `panderm` (`configs/panderm.yaml`), the base model:
 - **Recipe:** DermFM-Zero, the head trained alone for 3 epochs, then every layer with a learning rate that shrinks towards the input. Three seeds, averaged, predicting on each image and its mirror images.
 - **Threshold:** its 90%-sensitivity threshold is fixed on `midas_val` and `ddi_val`.
-- **Splits:** every dataset trained on is split 60 / 20 / 20 into training, validation and test (27 Nov 2026; DECISIONS.md, section 10), 14,924 training photos.
-- **Scores** (AUC, `results/panderm/metrics.csv`; each test set scored once):
+- **Training data:** every dataset trained on is split 60 / 20 / 20 into training, validation and test (27 Nov 2026; DECISIONS.md, section 10). Since 28–29 Nov (section 12) training also holds DDI-2 and Derm1M's mycosis fungoides photos and look-alike rashes: 16,325 training photos.
+- **Scores** (AUC, seed average, `results/panderm/metrics.csv`; each test set scored once). The previous base model, which trained on neither DDI-2 nor Derm1M, is beside it:
 
-  | Test set | Photos (cancers) | AUC [95% CI] | Old split, same photos |
+  | Test set | Photos (cancers) | AUC [95% CI] | Previous base |
   |---|---|---|---|
-  | Our test split (seen in pretraining) | 3,591 (636) | 0.989 [0.984, 0.993] | – |
-  | MILK10k test | 981 (724) | 0.900 [0.876, 0.922] | – |
-  | MIDAS test | 277 (161) | 0.827 [0.748, 0.890] | – |
-  | DDI held out | 133 (35) | 0.778 [0.682, 0.873] | – |
-  | DermaCon-IN | 65 (19) | 0.855 [0.621, 0.998] | 0.898 |
-  | HIBA (seen in pretraining) | 279 (227) | 0.953 [0.927, 0.975] | 0.955 |
-  | MED-NODE | 169 (70) | 0.917 [0.869, 0.954] | 0.951 |
-  | MCR-SL | 663 (80) | 0.917 [0.810, 0.992] | 0.901 |
-  | Derm7pt | 958 (294) | 0.845 [0.817, 0.874] | 0.875 |
-  | Asan and Hallym | 12,144 (3,982) | 0.944 [0.939, 0.948] | 0.950 |
-  | ISIC 2019 (2,138 seen in pretraining) | 4,995 (2,498) | 0.930 [0.923, 0.936] | 0.934 |
-  | DDI-2 (added 28 Nov 2026) | 645 (70) | 0.756 [0.699, 0.810] | – |
+  | Our test split (seen in pretraining) | 3,591 (636) | 0.991 [0.987, 0.994] | 0.989 |
+  | MILK10k test | 981 (724) | 0.898 [0.874, 0.919] | 0.900 |
+  | MIDAS test | 277 (161) | 0.835 [0.758, 0.898] | 0.827 |
+  | **DDI held out, DDI and DDI-2 combined** | 263 (50) | **0.771 [0.690, 0.845]** | 0.758 |
+  | &nbsp;&nbsp;of which DDI | 133 (35) | 0.759 [0.665, 0.855] | 0.778 |
+  | &nbsp;&nbsp;of which DDI-2 | 130 (15) | 0.788 [0.659, 0.919] | 0.739 |
+  | Derm1M test (seen in pretraining) | 340 (170) | 0.810 [0.759, 0.859] | 0.684 |
+  | DermaCon-IN | 65 (19) | 0.888 [0.699, 1.000] | 0.855 |
+  | HIBA (seen in pretraining) | 279 (227) | 0.953 [0.926, 0.977] | 0.953 |
+  | MED-NODE | 169 (70) | 0.930 [0.887, 0.964] | 0.917 |
+  | MCR-SL | 663 (80) | 0.899 [0.777, 0.989] | 0.917 |
+  | Derm7pt | 958 (294) | 0.864 [0.840, 0.890] | 0.845 |
+  | Asan and Hallym | 12,144 (3,982) | 0.940 [0.935, 0.944] | 0.944 |
+  | ISIC 2019 (2,138 seen in pretraining) | 4,995 (2,498) | 0.929 [0.923, 0.936] | 0.930 |
 
-  Against the old split on the same photos, the new one is clearly lower only on MED-NODE and Derm7pt, the two melanoma-against-mole sets: there, all three new seeds score below all three old ones. On the other outside sets the change is within the spread between single seeds (up to 0.05). MIDAS and DDI have new test photos, so their scores above are not comparable with the old ones; on the new test photos neither model trained on (187 MIDAS, 104 DDI), the new split is better: MIDAS 0.816 against 0.789, DDI 0.773 against 0.737, with every new seed above every old one. Training fell from 18,186 to 14,924 photos; MILK10k's training melanomas went from 448 to 268 and its moles from 1,043 to 624.
+  The previous base model's DDI-2 and Derm1M scores are on the same photos, scored afterwards from its kept weights.
+- **Known weakness: mycosis fungoides on dark skin.** On DDI's skin types V–VI (42 photos, 10 cancers, 8 of them mycosis fungoides) the model is worse than the previous one: 0.659 against 0.806 on `ddi_val`, 0.697 against 0.759 on `ddi_hold`. Outside mycosis fungoides it is better (DDI's part of `ddi_val` without it: 0.839 against 0.783). The likely cause is Derm1M's web and atlas photos of mycosis fungoides, which look unlike DDI's clinic photos of it on dark skin (DECISIONS.md, section 12).
 - **Partial fine-tuning (ideas PA, PB, PC; section 11):** none kept. Training only the top 2, 4 or 8 of 24 blocks was no better on MIDAS and clearly worse on DDI's held-out photos (PB 0.757, PC 0.739, against 0.778).
-- **Next:** the base model retrained with DDI-2 and Derm1M (section 12), then a fixed blend with DermFM-Zero's text side, checked on `ddi_val`.
+- **Next:** mycosis fungoides on dark skin, and a fixed blend with DermFM-Zero's text side, checked on `ddi_val`.
 
 **Images it has already seen.** DermFM-Zero's pretraining included Fitzpatrick17k, all of HIBA and part of ISIC 2019 (DECISIONS.md, section 3). Scores on those are optimistic and decide nothing; for ISIC 2019, only its unseen images decide anything (section 8).
 

@@ -223,4 +223,24 @@ Gradient checkpointing is off for the three ideas: with the lower blocks frozen,
 - **How.** `python -m skincancer.data.extra ddi2` builds DDI-2's table from `external.ddi2_rows`; `python -m skincancer.data.split_extra` splits all three extra sets (data/extra_splits.csv; MILK10k's rows came out identical); `python -m skincancer.data.external --recheck` excludes outside photos that near-duplicate a new training photo: none of the 19,208 does (16,457 training images compared), so the six outside sets are the same photos as before. `data.extra_train: [milk10k, derm1m_mf, ddi2]`.
 - **What it costs.** The licence of DDI-2 allows research use only and forbids sharing; training on it is the user's call (28 Nov). Its metadata stays on this machine: data/extra/ddi2.csv is never committed.
 - **Everything is retrained.** The base model trained without DDI-2 and Derm1M, and `ddi_val` and `ddi_hold` are other photos now, so its scores do not carry over. As in section 10, the old base model and the ideas PA, PB and PC move to backups, the ledger starts again (the old one kept), and `panderm` is retrained and scored once on every test-only set, `derm1m_test` included.
-- **DermFM-Zero's text side** (zero-shot: the photo against descriptions of 12 cancers and 20 conditions that are not, fixed before any score was seen) was scored on the validation sets: 0.734 on `midas_val`, 0.663 on DDI's part of `ddi_val`, below the base model everywhere. Blended at a fixed 20% (standardised logits) with the retrained base model, it is checked on the new `ddi_val`; no training.
+- **Result (29 Nov), kept by the user: "yeah update the new model as the base".** The retrained `panderm` (best epochs 3, 4, 4) against the previous base model, seed averages, AUC; validation first, then each test set scored once:
+
+  | Set | Photos (cancers) | Retrained | Previous | Half-and-half average |
+  | --- | --- | --- | --- | --- |
+  | `ddi_val`, combined | 261 (50) | 0.781 | 0.765 | 0.790 |
+  | DDI's part / DDI-2's part | 132 (35) / 129 (15) | 0.780 / 0.808 | 0.803 / 0.746 | 0.818 / 0.791 |
+  | DDI's part, skin types V–VI | 42 (10) | 0.659 | 0.806 | 0.797 |
+  | DDI's part without mycosis fungoides | 123 (26) | 0.839 | 0.783 | 0.826 |
+  | `midas_val` / `milk10k_val` / `val` | | 0.901 / 0.906 / 0.991 | 0.899 / 0.907 / 0.988 | 0.903 / 0.909 / 0.991 |
+  | `derm1m_val` | 340 (170) | 0.820 | 0.741 | 0.799 |
+  | `ddi_hold`, combined | 263 (50) | 0.771 | 0.758 | 0.772 |
+  | DDI's part / DDI-2's part | 133 (35) / 130 (15) | 0.759 / 0.788 | 0.778 / 0.739 | 0.779 / 0.770 |
+  | DDI's part, skin types V–VI | 42 (10) | 0.697 | 0.759 | 0.738 |
+  | `midas_test` / `milk10k_test` / `derm1m_test` | | 0.835 / 0.898 / 0.810 | 0.827 / 0.900 / 0.684 | 0.831 / 0.902 / 0.770 |
+
+  - **Better on the sets that decide:** combined `ddi_val` (0.781 against 0.765) and `midas_val` (level), and on DDI-2, Derm1M, DermaCon-IN, Derm7pt and MED-NODE; lower on MCR-SL (0.899 against 0.917).
+  - **Worse on mycosis fungoides on dark skin.** On DDI's skin types V–VI, 8 of the 10 cancers are mycosis fungoides; the retrained model ranks three of them below almost every benign photo, where the previous one ranked five of the eight at or near the top. All three seeds score below all three previous seeds there (0.622, 0.578, 0.716 against 0.756 to 0.787). The likely cause is Derm1M: its 508 training photos of mycosis fungoides are web and atlas pictures paired with psoriasis, lichen planus and eczema, unlike DDI's clinic photos of it on dark skin. Ten cancers make the size of the drop uncertain, not its direction.
+  - **The half-and-half average** of the two models (probabilities, weight fixed before it was scored) recovers the dark-skin photos but gives back part of the gain on DDI-2 and Derm1M, is level on combined `ddi_hold` (0.772 against 0.771) and needs six ViT-L models. Not used.
+  - The previous base model's weights stay in backups/panderm-before-ddi2-2026-11-28; its `derm1m_val` and `derm1m_test` were scored afterwards (ledger) and its DDI-2 scores are its `ext_ddi2` predictions on the same photos.
+  - Seed 2 was lost once to a restart of the machine at 19:18 on 28 Nov and trained again from the start; seeds 0 and 1 were kept.
+- **DermFM-Zero's text side** (zero-shot: the photo against descriptions of 12 cancers and 20 conditions that are not, fixed before any score was seen) was scored on the validation sets: 0.734 on `midas_val`, 0.663 on DDI's part of `ddi_val`, below the base model everywhere. Blended at a fixed 20% (standardised logits) with the retrained base model, it is still to be checked on the new `ddi_val`; no training. It was weakest on mycosis fungoides, so it is not expected to help there.
