@@ -243,4 +243,20 @@ Gradient checkpointing is off for the three ideas: with the lower blocks frozen,
   - **The half-and-half average** of the two models (probabilities, weight fixed before it was scored) recovers the dark-skin photos but gives back part of the gain on DDI-2 and Derm1M, is level on combined `ddi_hold` (0.772 against 0.771) and needs six ViT-L models. Not used.
   - The previous base model's weights stay in backups/panderm-before-ddi2-2026-11-28; its `derm1m_val` and `derm1m_test` were scored afterwards (ledger) and its DDI-2 scores are its `ext_ddi2` predictions on the same photos.
   - Seed 2 was lost once to a restart of the machine at 19:18 on 28 Nov and trained again from the start; seeds 0 and 1 were kept.
-- **DermFM-Zero's text side** (zero-shot: the photo against descriptions of 12 cancers and 20 conditions that are not, fixed before any score was seen) was scored on the validation sets: 0.734 on `midas_val`, 0.663 on DDI's part of `ddi_val`, below the base model everywhere. Blended at a fixed 20% (standardised logits) with the retrained base model, it is still to be checked on the new `ddi_val`; no training. It was weakest on mycosis fungoides, so it is not expected to help there.
+- **DermFM-Zero's text side** (zero-shot: the photo against descriptions of 12 cancers and 20 conditions that are not, fixed before any score was seen) was scored on the validation sets: 0.734 on `midas_val`, 0.663 on DDI's part of `ddi_val`, below the base model everywhere. Blended at a fixed 20% (standardised logits) with the retrained base model, it was checked on 29 Nov and is not used (section 13).
+
+## 13. Two checks without training: the text-side blend and more test-time views (29 Nov 2026)
+
+Both on the validation sets only, against the retrained `panderm` (seed average); no test set was scored. Both were fixed before any score was seen.
+
+| Validation set (cancers) | `panderm` | Text-side blend | More test-time views |
+| --- | --- | --- | --- |
+| `midas_val` (162) | 0.901 | 0.902 | 0.897 |
+| `ddi_val`, combined (50) | 0.781 | 0.780 | 0.785 |
+| DDI's part / DDI-2's part (35 / 15) | 0.780 / 0.808 | 0.782 / 0.782 | 0.786 / 0.801 |
+| DDI's part, skin types V–VI (10) | 0.659 | 0.644 | 0.631 |
+| `milk10k_val` (724) | 0.906 | 0.907 | 0.907 |
+| `derm1m_val` (170) | 0.820 | 0.850 | 0.821 |
+
+- **The text-side blend** (section 12: DermFM-Zero's zero-shot score, 20% on logits standardised once over all validation sets): no gain on `midas_val` (+0.002, [−0.012, +0.016]) or combined `ddi_val` (−0.001, [−0.024, +0.022]), and lower on DDI-2's part (−0.026) and on dark skin. On its own the text side is near chance there (0.564 on DDI-2's part, 0.525 on dark skin). Its one gain, `derm1m_val` (+0.030), does not count: DermFM-Zero's text side was trained on Derm1M's own image–caption pairs. **Dropped by the user (29 Nov): "drop it too much loss on ddi".**
+- **More test-time views:** the 8 orientations (the 4 flips in use, and the same after a 90-degree turn) at three scales (shorter side 224, 256 and 288, then the 224 centre crop), 24 views against the 4 in use. Re-scoring with the 4 views in use reproduced the saved predictions exactly. No gain: `midas_val` −0.004 [−0.011, +0.004], combined `ddi_val` +0.004 [−0.012, +0.020], seed by seed inside the spread of the runs; at the 90% threshold it raises false alarms (`midas_val` 32.8% to 36.2%, `ddi_val` 36.0% to 39.8%) with the same missed cancers. The turned views lower dark skin (0.659 to 0.631); clinical photos keep their orientation and training never turns them. The flips alone at three scales were not chosen beforehand and are within 0.001 of the 4 views on the sets that decide. **The 4 flips stay.**
