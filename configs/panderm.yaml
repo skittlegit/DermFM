@@ -45,4 +45,5 @@ train:
 eval:
   splits: [val, milk10k_val, test, ak_side, midas_val, ddi_val, derm1m_val]
   tta: true
-  op_splits: [midas_val, ddi_val]   # the 90%-sensitivity threshold: sets DermFM-Zero never saw (section 6)
+  op_splits: [midas_val, ddi_val, milk10k_val]   # the 90%-sensitivity threshold: sets DermFM-Zero never saw
+  op_weighting: per_set                          # each set's sensitivity counts equally (DECISIONS.md, section 15)

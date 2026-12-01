@@ -15,6 +15,10 @@ The rules this project runs by. The code enforces them. Changing a rule means ch
 - [9. Discarded ideas: what is deleted (26 Nov 2026)](#9-discarded-ideas-what-is-deleted-26-nov-2026)
 - [10. Every dataset trained on is split 60 / 20 / 20 (27 Nov 2026)](#10-every-dataset-trained-on-is-split-60--20--20-27-nov-2026)
 - [11. Partial fine-tuning: ideas PA, PB and PC on the new splits (27 Nov 2026)](#11-partial-fine-tuning-ideas-pa-pb-and-pc-on-the-new-splits-27-nov-2026)
+- [12. DDI-2 and Derm1M join training; DDI and DDI-2 are one DDI (28 Nov 2026)](#12-ddi-2-and-derm1m-join-training-ddi-and-ddi-2-are-one-ddi-28-nov-2026)
+- [13. Two checks without training: the text-side blend and more test-time views (29 Nov 2026)](#13-two-checks-without-training-the-text-side-blend-and-more-test-time-views-29-nov-2026)
+- [14. Idea PD: Derm1M drawn half as often (29 Nov 2026)](#14-idea-pd-derm1m-drawn-half-as-often-29-nov-2026)
+- [15. A steadier operating threshold (1 Dec 2026)](#15-a-steadier-operating-threshold-1-dec-2026)
 
 ## 1. The task and the labels
 
@@ -109,7 +113,7 @@ The base model is `panderm` (`configs/panderm.yaml`). Every idea starts from its
 - **AUC** for cancer against not cancer, on every set that holds both.
 - **Within-source AUC** on `val` and `test`: the AUC inside each dataset, averaged. Telling datasets apart cannot raise it, so it is the score that chooses epochs.
 - **The operating point.**
-  - Per seed, the threshold on P(cancer) that catches 90% of cancers in `midas_val` and `ddi_val` pooled (`eval.op_splits`), applied unchanged to every set.
+  - Per seed, the threshold on P(cancer) at which the sensitivities of `midas_val`, combined `ddi_val` and `milk10k_val`, each counting equally, average 90% (`eval.op_splits`, `eval.op_weighting: per_set`; section 15, 1 Dec). It is applied unchanged to every set. Until 1 Dec it caught 90% of the cancers in `midas_val` and `ddi_val` pooled.
   - These are sets DermFM-Zero never saw. Fixed on `val` instead, the threshold is too strict for new hospitals: it missed 35% of MIDAS cancers instead of 11%.
   - Reported: missed cancers (cancers below it) and false alarms (non-cancers at or above it).
 - **Breakdowns:** per type of lesion on `test`, MIDAS and DermaCon-IN; on `ak_side` and `dermacon_other`, the share called cancer.
@@ -243,4 +247,96 @@ Gradient checkpointing is off for the three ideas: with the lower blocks frozen,
   - **The half-and-half average** of the two models (probabilities, weight fixed before it was scored) recovers the dark-skin photos but gives back part of the gain on DDI-2 and Derm1M, is level on combined `ddi_hold` (0.772 against 0.771) and needs six ViT-L models. Not used.
   - The previous base model's weights stay in backups/panderm-before-ddi2-2026-11-28; its `derm1m_val` and `derm1m_test` were scored afterwards (ledger) and its DDI-2 scores are its `ext_ddi2` predictions on the same photos.
   - Seed 2 was lost once to a restart of the machine at 19:18 on 28 Nov and trained again from the start; seeds 0 and 1 were kept.
-- **DermFM-Zero's text side** (zero-shot: the photo against descriptions of 12 cancers and 20 conditions that are not, fixed before any score was seen) was scored on the validation sets: 0.734 on `midas_val`, 0.663 on DDI's part of `ddi_val`, below the base model everywhere. Blended at a fixed 20% (standardised logits) with the retrained base model, it is still to be checked on the new `ddi_val`; no training. It was weakest on mycosis fungoides, so it is not expected to help there.
+- **DermFM-Zero's text side** (zero-shot: the photo against descriptions of 12 cancers and 20 conditions that are not, fixed before any score was seen) was scored on the validation sets: 0.734 on `midas_val`, 0.663 on DDI's part of `ddi_val`, below the base model everywhere. Blended at a fixed 20% (standardised logits) with the retrained base model, it was checked on 29 Nov and is not used (section 13).
+
+## 13. Two checks without training: the text-side blend and more test-time views (29 Nov 2026)
+
+Both on the validation sets only, against the retrained `panderm` (seed average); no test set was scored. Both were fixed before any score was seen.
+
+| Validation set (cancers) | `panderm` | Text-side blend | More test-time views |
+| --- | --- | --- | --- |
+| `midas_val` (162) | 0.901 | 0.902 | 0.897 |
+| `ddi_val`, combined (50) | 0.781 | 0.780 | 0.785 |
+| DDI's part / DDI-2's part (35 / 15) | 0.780 / 0.808 | 0.782 / 0.782 | 0.786 / 0.801 |
+| DDI's part, skin types V–VI (10) | 0.659 | 0.644 | 0.631 |
+| `milk10k_val` (724) | 0.906 | 0.907 | 0.907 |
+| `derm1m_val` (170) | 0.820 | 0.850 | 0.821 |
+
+- **The text-side blend** (section 12: DermFM-Zero's zero-shot score, 20% on logits standardised once over all validation sets): no gain on `midas_val` (+0.002, [−0.012, +0.016]) or combined `ddi_val` (−0.001, [−0.024, +0.022]), and lower on DDI-2's part (−0.026) and on dark skin. On its own the text side is near chance there (0.564 on DDI-2's part, 0.525 on dark skin). Its one gain, `derm1m_val` (+0.030), does not count: DermFM-Zero's text side was trained on Derm1M's own image–caption pairs. **Dropped by the user (29 Nov): "drop it too much loss on ddi".**
+- **More test-time views:** the 8 orientations (the 4 flips in use, and the same after a 90-degree turn) at three scales (shorter side 224, 256 and 288, then the 224 centre crop), 24 views against the 4 in use. Re-scoring with the 4 views in use reproduced the saved predictions exactly. No gain: `midas_val` −0.004 [−0.011, +0.004], combined `ddi_val` +0.004 [−0.012, +0.020], seed by seed inside the spread of the runs; at the 90% threshold it raises false alarms (`midas_val` 32.8% to 36.2%, `ddi_val` 36.0% to 39.8%) with the same missed cancers. The turned views lower dark skin (0.659 to 0.631); clinical photos keep their orientation and training never turns them. The flips alone at three scales were not chosen beforehand and are within 0.001 of the 4 views on the sets that decide. **The 4 flips stay.**
+
+## 14. Idea PD: Derm1M drawn half as often (29 Nov 2026)
+
+**Asked for by the user (29 Nov):** a way to win back mycosis fungoides on dark skin (section 12) without removing Derm1M, keeping the 60 / 20 / 20 split ("i want this split ratio to stay"); then "yeah do it". Written before training.
+
+- **What changes** (`configs/panderm-idea-d.yaml`): `train.dataset_weight: {derm1m: 0.5}`. Derm1M's share of each epoch's draws falls from 6.2% to 3.2%; the other datasets take up the rest in proportion (Fitzpatrick17k 60.2% to 62.1%, MILK10k 18.0% to 18.6%, DDI and DDI-2 about 2.4% each). Cancer and not cancer stay balanced inside every dataset.
+- **What does not change:** the split. All 1,016 of Derm1M's training photos stay in training and can be drawn every epoch; its 340 validation and 340 test photos are the same, so every comparison is photo for photo.
+- **The code** (deleted with the idea, 1 Dec): `train.dataset_weight` was back in `train.sample_weights` (removed on 26 Nov as dead code; section 9 of the old splits). It refused a dataset not in training, a factor of 0 or below (a photo would leave training), and use without `train.sampling: source_class`.
+- **Judged by section 8** against `panderm`, step 1 rule `unseen` (as for PA, PB and PC: `midas_val` and combined `ddi_val`). Also reported, deciding nothing: DDI's part of `ddi_val` on skin types V–VI (10 cancers, 8 of them mycosis fungoides), DDI-2's part and `derm1m_val`.
+- **Why 0.5:** half is the smallest change that should show; there is no principled value, and the user is asked before any other.
+- **Cost:** three seeds, about 5 hours; if step 1 passes, every test set once (about 2 hours).
+- **Result (29 Nov), dropped by the user (1 Dec): "fine close pd(drop it)".** Best epochs 4, 6, 5. AUC, seed average against the base model:
+
+  | Set | Base | PD | Difference [95% CI] |
+  | --- | --- | --- | --- |
+  | `midas_val` | 0.901 | 0.905 | +0.004 [−0.024, +0.032] |
+  | `ddi_val`, combined | 0.781 | 0.824 | +0.043 [+0.005, +0.083], supported |
+  | DDI's part of `ddi_val`, skin types V–VI (10 cancers) | 0.659 | 0.856 | every PD seed above every base seed |
+  | `ddi_hold`, combined | 0.771 | 0.780 | +0.008 [−0.028, +0.045] |
+  | DDI's part of `ddi_hold`, skin types V–VI (10 cancers) | 0.697 | 0.697 | 0 |
+  | `midas_test` / `milk10k_test` | 0.835 / 0.898 | 0.834 / 0.898 | level |
+  | `derm1m_test` | 0.810 | 0.786 | −0.024 [−0.044, −0.003], supported |
+  | Derm7pt | 0.864 | 0.843 | −0.021 [−0.033, −0.010], supported |
+  | Asan and Hallym / ISIC 2019 | 0.940 / 0.929 | 0.947 / 0.935 | +0.007 / +0.006, supported |
+
+  - Step 1 passed; on the test sets the gain on DDI did not hold, and Derm1M and Derm7pt are lower by supported amounts.
+  - **Why validation and test disagree on dark skin.** 8 of the 10 cancers on validation are mycosis fungoides, 6 of the 10 on test. Mycosis fungoides rose on both (the share of benign dark-skin photos each one outscores, averaged: 0.62 to 0.85 on validation, 0.71 to 0.78 on test), but on test an acral lentiginous melanoma fell from 0.66 to 0.19 and cancelled it. With 10 cancers the base model's own 95% interval there is 0.44 to 0.91: a 42-photo slice cannot steer the model, and later ideas are not judged on it.
+  - Its config, runs, results and the `train.dataset_weight` code are deleted (section 9); its ledger rows stay.
+
+## 15. A steadier operating threshold (1 Dec 2026)
+
+**Asked for by the user (1 Dec):** "do the second one" (a steadier threshold, no training). Written before any number was computed.
+
+**The problem.** The 90%-sensitivity threshold (section 6) is set on `midas_val` and combined `ddi_val` pooled: 212 cancers, three quarters of them MIDAS's. It moved from 0.25 to 0.42 when the base model was retrained (section 12), and missed cancers on test ranged from about 7% to over 20% between sets.
+
+**Three ways of setting it**, each on the seed average and on each seed:
+
+| | Op splits | Weighting |
+| --- | --- | --- |
+| A (now) | `midas_val`, `ddi_val` | pooled, every cancer counts once |
+| B | `midas_val`, `ddi_val`, `milk10k_val` | pooled (MILK10k's 724 cancers dominate) |
+| C | `midas_val`, `ddi_val`, `milk10k_val` | each set weighted equally: the threshold where the three sets' sensitivities average 90% |
+
+**What is measured.**
+- **Steadiness:** the spread of the threshold over 1,000 group-bootstrap resamples of the op splits, over the three seeds, and between the base model and the three seeds of idea PD (a close variant of the same recipe, measured before PD's files are deleted).
+- **On every test set** (saved predictions; nothing is scored again): missed cancers and false alarms at each threshold, and how far each set's sensitivity falls from 90%.
+
+**Rule.** Nothing is chosen automatically; the results go to the user. The case for changing the threshold is a clearly smaller spread with missed cancers on MIDAS and combined DDI no worse than now.
+
+**Result (1 Dec).** The threshold on P(cancer), base model's seed average, and its spread:
+
+| | A (now) | B | C |
+| --- | --- | --- | --- |
+| Threshold | 0.415 | 0.463 | 0.366 |
+| 95% over 1,000 resamples of the op splits | 0.29–0.48 | 0.40–0.52 | 0.26–0.45 |
+| Six single seeds (base and PD) | 0.17–0.40 | 0.22–0.49 | 0.12–0.40 |
+
+Missed cancers / false alarms on the test sets at each threshold (%):
+
+| Test set (cancers) | A | B | C |
+| --- | --- | --- | --- |
+| `midas_test` (161) | 18.6 / 31.9 | 20.5 / 29.3 | 11.2 / 35.3 |
+| `ddi_hold`, combined (50) | 26.0 / 38.5 | 28.0 / 31.0 | 20.0 / 44.1 |
+| `milk10k_test` (724) | 6.8 / 32.7 | 7.9 / 31.1 | 5.5 / 34.6 |
+| `derm1m_test` (170) | 32.4 / 20.0 | 35.9 / 18.2 | 27.1 / 24.7 |
+| DermaCon-IN (19) | 15.8 / 6.5 | 15.8 / 6.5 | 15.8 / 13.0 |
+| Asan and Hallym (3,982) | 8.1 / 19.5 | 9.5 / 16.8 | 6.8 / 22.9 |
+| ISIC 2019 (2,498) | 15.4 / 13.4 | 19.1 / 10.1 | 12.5 / 17.8 |
+
+- **B** is steadier over resamples only because MILK10k's 724 cancers outweigh the rest; it misses more cancers on MIDAS and DDI, so it fails the rule.
+- **C** is no steadier than A. It is a lower threshold, so it misses fewer cancers everywhere and raises more false alarms everywhere: a different operating point, not a steadier one.
+- **Where the spread comes from:** between trainings (each model gets its own threshold anyway), and between the validation and test parts of the same hospital. At A, MIDAS misses 7.4% of `midas_val`'s cancers and 18.6% of `midas_test`'s; DDI 18% and 26%. 162 and 50 validation cancers fix the threshold, and both validation parts happen to be easier than their test parts (MIDAS AUC 0.901 against 0.835).
+- Catching more cancers means choosing a lower threshold and accepting more false alarms; that is the user's call.
+
+**Decided by the user (1 Dec): C** ("yeah if you think this is better go ahead"). For a screening tool a missed cancer costs more than a false alarm, and A missed far more than the 10% aimed for on the hospitals that matter (MIDAS 18.6%, combined DDI 26.0%); C brings MIDAS to 11.2% and DDI to 20.0%. The cost: DermaCon-IN's everyday conditions flagged rise from 12.5% to 16.6%, and false alarms by 3 to 6 points on most test sets. C was chosen after the test sets were seen. Because a lower threshold trades the two errors the same way on every set, validation included, this is a choice of which error to prefer, not a fit to the test photos; it is recorded here so it is not mistaken for one.
+- **How:** `eval.op_splits: [midas_val, ddi_val, milk10k_val]` with `eval.op_weighting: per_set` (`metrics.sensitivity_threshold_per_set`, tested). The saved configs of `runs/panderm` and `checkpoints/panderm` carry the same two settings; `results/panderm/metrics.csv` was recomputed from the saved predictions, nothing scored again. Every later model uses C.

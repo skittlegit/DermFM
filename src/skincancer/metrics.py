@@ -59,6 +59,19 @@ def sensitivity_threshold(y_bin, p_mal, sens: float) -> float:
     return float(s[min(len(s) - 1, int(np.ceil(sens * len(s))) - 1)])
 
 
+def sensitivity_threshold_per_set(sets: list[tuple], sens: float) -> float:
+    """Largest threshold t at which the sensitivities of the sets, each weighted equally,
+    average at least sens. sets: [(y_bin, p_mal), ...]; a set without cancers is skipped."""
+    pos = [np.asarray(p)[np.asarray(y) == 1] for y, p in sets]
+    pos = [s for s in pos if len(s)]
+    if not pos:
+        return np.nan
+    for t in np.unique(np.concatenate(pos))[::-1]:   # descending: the first that reaches sens is the largest
+        if np.mean([(s >= t).mean() for s in pos]) >= sens:
+            return float(t)
+    return np.nan
+
+
 def operating_point_fns() -> dict:
     """Rates at a fixed threshold; P here is one column: p_malignant minus the seed's threshold."""
     def missed(y, yb, P):

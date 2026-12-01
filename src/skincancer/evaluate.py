@@ -47,7 +47,8 @@ EVAL_SETS = {
 HARD_TYPES = {"bcc", "scc", "mel", "rare_cancer", "benign"}
 MIN_SUBGROUP = 10
 OP_SENSITIVITY = 0.90   # operating point: threshold fixed on the op splits, applied to every set
-OP_SPLITS = ["val"]     # default; the base model sets eval.op_splits [midas_val, ddi_val] (DECISIONS.md, section 6)
+OP_SPLITS = ["val"]     # default; the base model sets eval.op_splits (DECISIONS.md, sections 6 and 15)
+OP_WEIGHTING = "pooled"  # or "per_set": each op split's sensitivity counts equally (eval.op_weighting)
 
 
 def scored_dirs(exp_dir: Path) -> list[Path]:
@@ -138,20 +139,26 @@ def evaluate(exp: str, runs_dir="runs", results_dir="results", manifest_path=Non
     manifest = read_manifest(manifest_path or cfg.get("manifest", "data/manifest.csv"))
 
     # Per-seed threshold on P(malignant) that catches OP_SENSITIVITY of the cancers in the op
-    # splits (eval.op_splits, pooled): sets the model has not seen in pretraining (DECISIONS.md, section 6).
+    # splits (eval.op_splits): sets the model has not seen in pretraining. Pooled, every cancer
+    # counts once; per_set, each split's sensitivity counts equally (DECISIONS.md, sections 6 and 15).
     op_splits = cfg.get("eval", {}).get("op_splits") or OP_SPLITS
+    weighting = cfg.get("eval", {}).get("op_weighting", OP_WEIGHTING)
+    if weighting not in ("pooled", "per_set"):
+        raise ValueError(f"unknown eval.op_weighting {weighting!r}")
     yb = manifest.set_index("image_id")["label_binary"]
-    pooled: dict[int, list] = {}
+    per_seed: dict[int, list] = {}
     for split in op_splits:
         for seed, f in zip(*load_preds(edir, split)):
-            pooled.setdefault(seed, []).append(f)
+            y = yb.loc[f["image_id"]].to_numpy()
+            ok = ~pd.isna(y)
+            per_seed.setdefault(seed, []).append((y[ok].astype(float), M.p_malignant(f[cols].to_numpy()[ok], classes)))
     thresholds = {}
-    for seed, fs in pooled.items():
-        f = pd.concat(fs, ignore_index=True)
-        y = yb.loc[f["image_id"]].to_numpy()
-        ok = ~pd.isna(y)
-        thresholds[seed] = M.sensitivity_threshold(y[ok].astype(float), M.p_malignant(f[cols].to_numpy()[ok], classes),
-                                                   OP_SENSITIVITY)
+    for seed, sets in per_seed.items():
+        if weighting == "per_set":
+            thresholds[seed] = M.sensitivity_threshold_per_set(sets, OP_SENSITIVITY)
+        else:
+            thresholds[seed] = M.sensitivity_threshold(np.concatenate([y for y, _ in sets]),
+                                                       np.concatenate([p for _, p in sets]), OP_SENSITIVITY)
     rows = []
     for split in splits or EVAL_SETS:
         seeds, frames = load_preds(edir, split)
