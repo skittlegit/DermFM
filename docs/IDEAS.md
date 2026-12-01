@@ -6,10 +6,10 @@ Letters start again at PA on the 60 / 20 / 20 splits of 27 Nov 2026 (DECISIONS.m
 
 | Idea | What | Status |
 | --- | --- | --- |
-| PA | Partial fine-tuning: only the top 2 of 24 blocks (with the final norm) and the head train | Queued (27 Nov 2026); DECISIONS.md, section 11 |
-| PB | Partial fine-tuning: the top 4 blocks | Queued; section 11 |
-| PC | Partial fine-tuning: the top 8 blocks | Queued; section 11 |
-| PD | Derm1M's training photos drawn half as often (the 60 / 20 / 20 split unchanged) | Training (29 Nov 2026); DECISIONS.md, section 14 |
+| PA | Partial fine-tuning: only the top 2 of 24 blocks (with the final norm) and the head train | Not kept (28 Nov 2026): failed step 1; DECISIONS.md, section 11 |
+| PB | Partial fine-tuning: the top 4 blocks | Not kept (28 Nov): passed step 1, clearly lower on `ddi_hold` and `milk10k_test`; section 11 |
+| PC | Partial fine-tuning: the top 8 blocks | Not kept (28 Nov): passed step 1, clearly lower on `ddi_hold`; section 11 |
+| PD | Derm1M's training photos drawn half as often (the 60 / 20 / 20 split unchanged) | Dropped (1 Dec 2026): passed step 1; on test no gain on combined DDI or dark skin, supported drops on Derm1M and Derm7pt; section 14 |
 
 ## How to read the scores
 

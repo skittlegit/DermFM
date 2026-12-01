@@ -135,26 +135,6 @@ def test_sampling_weights_balance_classes_inside_each_dataset():
         sample_weights(df, "nope", "label_cancer")
 
 
-def test_dataset_weight_changes_a_datasets_share_and_keeps_every_photo():
-    import pandas as pd
-    from skincancer.train import sample_weights
-    df = pd.DataFrame({"dataset": ["atlas"] * 100 + ["derm1m"] * 20,
-                       "label_cancer": ["cancer"] * 10 + ["not_cancer"] * 90 + ["cancer"] * 10 + ["not_cancer"] * 10})
-    w = sample_weights(df, "source_class", "label_cancer", {"derm1m": 0.5})
-    assert w.mean() == pytest.approx(1) and (w > 0).all()          # every photo can still be drawn
-    share = pd.Series(w).groupby(df["dataset"]).sum() / w.sum()
-    assert share["derm1m"] == pytest.approx(10 / 110)               # 20 photos at half weight against 100
-    cells = pd.Series(w).groupby([df["dataset"], df["label_cancer"]]).sum()
-    assert cells["derm1m"]["cancer"] == pytest.approx(cells["derm1m"]["not_cancer"])   # still balanced inside
-    assert sample_weights(df, "source_class", "label_cancer", {}) == pytest.approx(sample_weights(df, "source_class", "label_cancer"))
-    with pytest.raises(ValueError):
-        sample_weights(df, "source_class", "label_cancer", {"derm1": 0.5})   # a typo is an error
-    with pytest.raises(ValueError):
-        sample_weights(df, "source_class", "label_cancer", {"derm1m": 0})
-    with pytest.raises(ValueError):
-        sample_weights(df, "none", "label_cancer", {"derm1m": 0.5})
-
-
 def test_source_auc_ignores_differences_between_datasets():
     from skincancer.metrics import auc, source_auc
     from skincancer.train import selection_score

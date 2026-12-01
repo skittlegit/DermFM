@@ -42,8 +42,10 @@ This is a research prototype, not a diagnostic tool.
   The previous base model's DDI-2 and Derm1M scores are on the same photos, scored afterwards from its kept weights.
 - **Known weakness: mycosis fungoides on dark skin.** On DDI's skin types V–VI (42 photos, 10 cancers, 8 of them mycosis fungoides) the model is worse than the previous one: 0.659 against 0.806 on `ddi_val`, 0.697 against 0.759 on `ddi_hold`. Outside mycosis fungoides it is better (DDI's part of `ddi_val` without it: 0.839 against 0.783). The likely cause is Derm1M's web and atlas photos of mycosis fungoides, which look unlike DDI's clinic photos of it on dark skin (DECISIONS.md, section 12).
 - **Partial fine-tuning (ideas PA, PB, PC; section 11):** none kept. Training only the top 2, 4 or 8 of 24 blocks was no better on MIDAS and clearly worse on DDI's held-out photos (PB 0.757, PC 0.739, against 0.778).
-- **Checked without training (section 13):** a blend with DermFM-Zero's text side and 24 test-time views instead of 4. Neither helped on `midas_val` or `ddi_val`, so neither is used.
-- **Next:** mycosis fungoides on dark skin (Derm1M drawn less often in training).
+- **Derm1M drawn half as often (idea PD; section 14):** dropped. It looked better on validation (combined DDI 0.824 against 0.781, dark skin 0.856 against 0.659) but not on test (combined DDI 0.780, dark skin 0.697, both level), and Derm1M and Derm7pt fell by supported amounts. The dark-skin slice has only 10 cancers, too few to judge an idea on.
+- **Checked without training:** a blend with DermFM-Zero's text side and 24 test-time views instead of 4 (section 13): neither used. Three ways of setting the threshold (section 15): none steadier; the threshold stays.
+- **Missed cancers at the threshold** (seed average, test): MIDAS 18.6%, combined DDI 26.0%, MILK10k 6.8%, Asan and Hallym 8.1%, ISIC 2019 15.4%. The threshold catches 90% of cancers on `midas_val` and `ddi_val`, whose cancers are easier than their test parts'.
+- **Next:** PanDerm's own fine-tuning recipe, or more photos of cancers on dark skin.
 
 **Images it has already seen.** DermFM-Zero's pretraining included Fitzpatrick17k, all of HIBA and part of ISIC 2019 (DECISIONS.md, section 3). Scores on those are optimistic and decide nothing; for ISIC 2019, only its unseen images decide anything (section 8).
 
@@ -70,7 +72,7 @@ The label map, manifest, near-duplicate groups and splits are committed (`data/`
 | --- | --- | --- |
 | Fitzpatrick17k | training, validation, test | github.com/mattgroh/fitzpatrick17k: `python -m skincancer.data.download_fitzpatrick17k` |
 | PAD-UFES-20 | training, validation, test | Mendeley Data; merge `imgs_part_*` into `images/` |
-| MRA-MIDAS | 40% training, 30% validation, 30% test, by patient | Stanford AIMI on Redivis: `python -m skincancer.data.download_midas` |
+| MRA-MIDAS | training, validation, test, by patient | Stanford AIMI on Redivis: `python -m skincancer.data.download_midas` |
 | DDI | training, validation, test, by near-duplicate group | Stanford AIMI (request access); never shown in figures |
 | DDI-2 | training, validation, test, by patient; joins DDI's validation and test parts | Stanford AIMI on Redivis (request access): `python -m skincancer.data.download_ddi2`, then `python -m skincancer.data.extra ddi2`; never shown in figures or shared |
 | MILK10k (clinical close-ups) | training, validation, test | ISIC Archive, doi:10.34970/648456: `python -m skincancer.data.extra milk10k` |

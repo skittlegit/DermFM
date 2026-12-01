@@ -1,7 +1,0 @@
-# Idea PD (DECISIONS.md, section 14): the base model with Derm1M's photos drawn half as often in
-# training. The split stays 60 / 20 / 20 and every Derm1M training photo stays in training; only its
-# share of each epoch's draws falls, from about 6% to about 3%. Aimed at mycosis fungoides on dark skin.
-extends: panderm.yaml
-name: panderm-idea-d
-train:
-  dataset_weight: {derm1m: 0.5}
