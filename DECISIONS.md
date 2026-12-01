@@ -113,7 +113,7 @@ The base model is `panderm` (`configs/panderm.yaml`). Every idea starts from its
 - **AUC** for cancer against not cancer, on every set that holds both.
 - **Within-source AUC** on `val` and `test`: the AUC inside each dataset, averaged. Telling datasets apart cannot raise it, so it is the score that chooses epochs.
 - **The operating point.**
-  - Per seed, the threshold on P(cancer) that catches 90% of cancers in `midas_val` and `ddi_val` pooled (`eval.op_splits`), applied unchanged to every set.
+  - Per seed, the threshold on P(cancer) at which the sensitivities of `midas_val`, combined `ddi_val` and `milk10k_val`, each counting equally, average 90% (`eval.op_splits`, `eval.op_weighting: per_set`; section 15, 1 Dec). It is applied unchanged to every set. Until 1 Dec it caught 90% of the cancers in `midas_val` and `ddi_val` pooled.
   - These are sets DermFM-Zero never saw. Fixed on `val` instead, the threshold is too strict for new hospitals: it missed 35% of MIDAS cancers instead of 11%.
   - Reported: missed cancers (cancers below it) and false alarms (non-cancers at or above it).
 - **Breakdowns:** per type of lesion on `test`, MIDAS and DermaCon-IN; on `ak_side` and `dermacon_other`, the share called cancer.
@@ -336,4 +336,7 @@ Missed cancers / false alarms on the test sets at each threshold (%):
 - **B** is steadier over resamples only because MILK10k's 724 cancers outweigh the rest; it misses more cancers on MIDAS and DDI, so it fails the rule.
 - **C** is no steadier than A. It is a lower threshold, so it misses fewer cancers everywhere and raises more false alarms everywhere: a different operating point, not a steadier one.
 - **Where the spread comes from:** between trainings (each model gets its own threshold anyway), and between the validation and test parts of the same hospital. At A, MIDAS misses 7.4% of `midas_val`'s cancers and 18.6% of `midas_test`'s; DDI 18% and 26%. 162 and 50 validation cancers fix the threshold, and both validation parts happen to be easier than their test parts (MIDAS AUC 0.901 against 0.835).
-- **A stays.** Catching more cancers means choosing a lower threshold (a higher target sensitivity, or C) and accepting more false alarms; that is the user's call.
+- Catching more cancers means choosing a lower threshold and accepting more false alarms; that is the user's call.
+
+**Decided by the user (1 Dec): C** ("yeah if you think this is better go ahead"). For a screening tool a missed cancer costs more than a false alarm, and A missed far more than the 10% aimed for on the hospitals that matter (MIDAS 18.6%, combined DDI 26.0%); C brings MIDAS to 11.2% and DDI to 20.0%. The cost: DermaCon-IN's everyday conditions flagged rise from 12.5% to 16.6%, and false alarms by 3 to 6 points on most test sets. C was chosen after the test sets were seen. Because a lower threshold trades the two errors the same way on every set, validation included, this is a choice of which error to prefer, not a fit to the test photos; it is recorded here so it is not mistaken for one.
+- **How:** `eval.op_splits: [midas_val, ddi_val, milk10k_val]` with `eval.op_weighting: per_set` (`metrics.sensitivity_threshold_per_set`, tested). The saved configs of `runs/panderm` and `checkpoints/panderm` carry the same two settings; `results/panderm/metrics.csv` was recomputed from the saved predictions, nothing scored again. Every later model uses C.

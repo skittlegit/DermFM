@@ -18,7 +18,7 @@ This is a research prototype, not a diagnostic tool.
 
 `panderm` (`configs/panderm.yaml`), the base model:
 - **Recipe:** DermFM-Zero, the head trained alone for 3 epochs, then every layer with a learning rate that shrinks towards the input. Three seeds, averaged, predicting on each image and its mirror images.
-- **Threshold:** its 90%-sensitivity threshold is fixed on `midas_val` and `ddi_val`.
+- **Threshold:** set so that the sensitivities on `midas_val`, `ddi_val` and `milk10k_val`, each counting equally, average 90% (since 1 Dec; DECISIONS.md, section 15).
 - **Training data:** every dataset trained on is split 60 / 20 / 20 into training, validation and test (27 Nov 2026; DECISIONS.md, section 10). Since 28–29 Nov (section 12) training also holds DDI-2 and Derm1M's mycosis fungoides photos and look-alike rashes: 16,325 training photos.
 - **Scores** (AUC, seed average, `results/panderm/metrics.csv`; each test set scored once). The previous base model, which trained on neither DDI-2 nor Derm1M, is beside it:
 
@@ -43,8 +43,8 @@ This is a research prototype, not a diagnostic tool.
 - **Known weakness: mycosis fungoides on dark skin.** On DDI's skin types V–VI (42 photos, 10 cancers, 8 of them mycosis fungoides) the model is worse than the previous one: 0.659 against 0.806 on `ddi_val`, 0.697 against 0.759 on `ddi_hold`. Outside mycosis fungoides it is better (DDI's part of `ddi_val` without it: 0.839 against 0.783). The likely cause is Derm1M's web and atlas photos of mycosis fungoides, which look unlike DDI's clinic photos of it on dark skin (DECISIONS.md, section 12).
 - **Partial fine-tuning (ideas PA, PB, PC; section 11):** none kept. Training only the top 2, 4 or 8 of 24 blocks was no better on MIDAS and clearly worse on DDI's held-out photos (PB 0.757, PC 0.739, against 0.778).
 - **Derm1M drawn half as often (idea PD; section 14):** dropped. It looked better on validation (combined DDI 0.824 against 0.781, dark skin 0.856 against 0.659) but not on test (combined DDI 0.780, dark skin 0.697, both level), and Derm1M and Derm7pt fell by supported amounts. The dark-skin slice has only 10 cancers, too few to judge an idea on.
-- **Checked without training:** a blend with DermFM-Zero's text side and 24 test-time views instead of 4 (section 13): neither used. Three ways of setting the threshold (section 15): none steadier; the threshold stays.
-- **Missed cancers at the threshold** (seed average, test): MIDAS 18.6%, combined DDI 26.0%, MILK10k 6.8%, Asan and Hallym 8.1%, ISIC 2019 15.4%. The threshold catches 90% of cancers on `midas_val` and `ddi_val`, whose cancers are easier than their test parts'.
+- **Checked without training:** a blend with DermFM-Zero's text side and 24 test-time views instead of 4 (section 13): neither used. Three ways of setting the threshold (section 15): none steadier; the lower one (with MILK10k, each set counting equally) is used since 1 Dec, because a missed cancer costs more than a false alarm.
+- **Missed cancers / false alarms at the threshold** (seed average, test; before 1 Dec in brackets): MIDAS 11.2% / 35.3% (18.6% / 31.9%), combined DDI 20.0% / 44.1% (26.0% / 38.5%), MILK10k 5.5% / 34.6%, Asan and Hallym 6.8% / 22.9%, ISIC 2019 12.5% / 17.8%. DermaCon-IN's 5,379 everyday conditions: 16.6% flagged (12.5%). The validation cancers that set the threshold are easier than the test ones, so test sensitivity falls short of 90% on MIDAS and DDI.
 - **Next:** PanDerm's own fine-tuning recipe, or more photos of cancers on dark skin.
 
 **Images it has already seen.** DermFM-Zero's pretraining included Fitzpatrick17k, all of HIBA and part of ISIC 2019 (DECISIONS.md, section 3). Scores on those are optimistic and decide nothing; for ISIC 2019, only its unseen images decide anything (section 8).

@@ -44,6 +44,23 @@ def test_bootstrap_ci_brackets_point_and_seeds_averaged():
     assert M.metric_fns(CLASSES)["binary_auc"](y, y_bin, P) == pytest.approx(roc_auc_score(y[5:], P[5:, 1]))
 
 
+def test_per_set_threshold_weights_every_set_equally():
+    from skincancer.metrics import sensitivity_threshold, sensitivity_threshold_per_set
+    big = (np.ones(90), np.linspace(0.99, 0.10, 90))      # 90 cancers
+    small = (np.ones(10), np.linspace(0.50, 0.05, 10))    # 10 cancers, scored lower
+    t = sensitivity_threshold_per_set([big, small], 0.9)
+    sens = [(p >= t).mean() for _, p in (big, small)]
+    assert np.mean(sens) >= 0.9
+    # the largest such t: one step up and the average falls below 90%
+    higher = np.unique(np.r_[big[1], small[1]]); higher = higher[higher > t].min()
+    assert np.mean([(p >= higher).mean() for _, p in (big, small)]) < 0.9
+    # pooled, the big set dominates and the threshold is higher
+    assert sensitivity_threshold(np.r_[big[0], small[0]], np.r_[big[1], small[1]], 0.9) > t
+    # a set without cancers is skipped; no cancers at all gives nan
+    assert sensitivity_threshold_per_set([big, (np.zeros(5), np.ones(5))], 0.9) == sensitivity_threshold_per_set([big], 0.9)
+    assert np.isnan(sensitivity_threshold_per_set([(np.zeros(3), np.ones(3))], 0.9))
+
+
 def test_sensitivity_threshold_and_operating_point():
     from skincancer.metrics import operating_point_fns, sensitivity_threshold
     yb = np.array([1] * 10 + [0] * 5, float)
