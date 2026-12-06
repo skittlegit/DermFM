@@ -19,6 +19,7 @@ The rules this project runs by. The code enforces them. Changing a rule means ch
 - [13. Two checks without training: the text-side blend and more test-time views (29 Nov 2026)](#13-two-checks-without-training-the-text-side-blend-and-more-test-time-views-29-nov-2026)
 - [14. Idea PD: Derm1M drawn half as often (29 Nov 2026)](#14-idea-pd-derm1m-drawn-half-as-often-29-nov-2026)
 - [15. A steadier operating threshold (1 Dec 2026)](#15-a-steadier-operating-threshold-1-dec-2026)
+- [16. Idea PE: PanDerm's own fine-tuning recipe (6 Dec 2026)](#16-idea-pe-panderms-own-fine-tuning-recipe-6-dec-2026)
 
 ## 1. The task and the labels
 
@@ -340,3 +341,24 @@ Missed cancers / false alarms on the test sets at each threshold (%):
 
 **Decided by the user (1 Dec): C** ("yeah if you think this is better go ahead"). For a screening tool a missed cancer costs more than a false alarm, and A missed far more than the 10% aimed for on the hospitals that matter (MIDAS 18.6%, combined DDI 26.0%); C brings MIDAS to 11.2% and DDI to 20.0%. The cost: DermaCon-IN's everyday conditions flagged rise from 12.5% to 16.6%, and false alarms by 3 to 6 points on most test sets. C was chosen after the test sets were seen. Because a lower threshold trades the two errors the same way on every set, validation included, this is a choice of which error to prefer, not a fit to the test photos; it is recorded here so it is not mistaken for one.
 - **How:** `eval.op_splits: [midas_val, ddi_val, milk10k_val]` with `eval.op_weighting: per_set` (`metrics.sensitivity_threshold_per_set`, tested). The saved configs of `runs/panderm` and `checkpoints/panderm` carry the same two settings; `results/panderm/metrics.csv` was recomputed from the saved predictions, nothing scored again. Every later model uses C.
+
+## 16. Idea PE: PanDerm's own fine-tuning recipe (6 Dec 2026)
+
+**Asked for by the user (6 Dec):** "yeah do it", to the plan of one last training bet: the recipe of PanDerm's authors, seed 0 first. It was planned as idea PB on the old splits (25 Nov), put on hold for partial fine-tuning (section 11) and never run. Written before training.
+
+**What changes** (`configs/panderm-idea-e.yaml`; github.com/SiyuanYan1/PanDerm, `finetune_train.sh`):
+
+| Setting | Base model | Idea PE |
+| --- | --- | --- |
+| Batch | 32 | 128 (4 batches of 32 accumulated) |
+| Learning rate, top | 1e-4 | 5e-4 |
+| Layer decay | 0.86 | 0.65 |
+| Epochs | up to 23, early stopping | 50, no early stopping; the best epoch on `val` + `milk10k_val` kept |
+| Warm-up | 3 head-only + 2 | 10, no head-only epochs |
+| Drop path | 0 | 0.2 |
+| Mixup / CutMix | none | 0.8 / 1.0, on every batch, half the time each |
+
+- **What stays:** the data, the 60 / 20 / 20 split, the sampling (cancer and not cancer drawn equally inside each dataset), label smoothing 0.1, the augmentation, the threshold (section 15).
+- **Watched, not used:** `midas_val` and `ddi_val` are recorded every epoch in `history.csv` (`eval.watch_splits`); they never pick the epoch.
+- **Why it might help:** much stronger regularisation (drop path, mixing) and a steeper layer decay that keeps the lower blocks closer to the pretrained ones. **Why it might not:** training longer cost `midas_val` 0.059 on the old splits (idea PA, section 9), and the recipe was tuned on larger benchmarks.
+- **Seed 0 first** (about 8 hours): `bash scripts/queue.sh start e:unseen/0`. If it is below all three base seeds on both `midas_val` (0.875 to 0.897) and combined `ddi_val` (0.754 to 0.774), seeds 1 and 2 do not run. Otherwise they do (about 16 hours, `bash scripts/queue.sh start e:unseen`), and PE is judged by section 8 against `panderm` with step 1 rule `unseen`, as PD was. The dark-skin slice is reported and decides nothing (section 14).
