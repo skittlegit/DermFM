@@ -90,6 +90,12 @@ run() {
     while [ -n "$(queue_pids | grep -vx $$)" ]; do sleep 60; done
   fi
   log "queue start: $*"
+  # A ViT-L trained on the CPU takes days: refuse instead (the GPU can vanish, e.g. a laptop's
+  # power mode that switches the NVIDIA GPU off; 6 Dec 2026).
+  if ! $PY -c "import sys, torch; sys.exit(0 if torch.cuda.is_available() else 1)" 2>/dev/null; then
+    log "queue FAILED: PyTorch sees no CUDA GPU; nothing trained"
+    return 1
+  fi
   local l ref rule seeds e v rc s
   for item in "$@"; do
     if [ "$item" = base ]; then
