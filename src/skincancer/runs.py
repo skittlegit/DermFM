@@ -122,11 +122,14 @@ def build_model(cfg: dict, init_weights: bool = True) -> Classifier:
     m = cfg["model"]
     weights = m.get("weights", "none")
     arch = m.get("arch", "panderm_large")
-    allowed = {"panderm_large": ("none", "dermfm_zero"), "panderm_tiny": ("none",)}
+    allowed = {"panderm_large": ("none", "dermfm_zero"), "panderm_tiny": ("none",), "skinnet": ("none",)}
     if weights not in allowed.get(arch, ()):
         raise ValueError(f"model.weights {weights!r} does not go with model.arch {arch!r}")
+    if arch == "skinnet" and (m.get("grad_checkpointing") or m.get("train_blocks") is not None or m.get("drop_path")):
+        raise ValueError("model.grad_checkpointing, train_blocks and drop_path are for PanDerm's ViTs only")
     model = Classifier(len(classes_of(cfg)), m["drop"], arch=arch, pretrained=init_weights and weights != "none",
-                       img_size=cfg["data"]["img_size"], drop_path=m.get("drop_path", 0.0))
+                       img_size=cfg["data"]["img_size"], drop_path=m.get("drop_path", 0.0),
+                       width=m.get("width", 32), depths=m.get("depths", (2, 2, 2, 2)))
     if m.get("train_blocks") is not None:   # partial fine-tuning: only the top k blocks train (section 11)
         model.backbone.train_only_top(int(m["train_blocks"]))
     if m.get("grad_checkpointing"):   # the same numbers for less GPU memory and more time

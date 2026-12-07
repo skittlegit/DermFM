@@ -1,0 +1,11 @@
+# SkinNet-KD (DECISIONS.md, section 19): skinnet-labels with PanDerm as the teacher. Its three
+# seeds, frozen and averaged, score the very crop the student trains on (Beyer et al., CVPR 2022).
+# Loss: 0.5 x cross-entropy with the labels + 0.5 x KL divergence from the teacher, temperature 1.
+extends: skinnet-labels.yaml
+name: skinnet-kd
+
+train:
+  kd:
+    teacher: [checkpoints/panderm/s0, checkpoints/panderm/s1, checkpoints/panderm/s2]
+    weight: 0.5
+    temperature: 1.0

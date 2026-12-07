@@ -252,3 +252,25 @@ def test_keep_last_epoch_and_watch_splits(workdir, monkeypatch):
     with pytest.raises(ValueError, match="patience"):
         train.main(["--config", "configs/tiny.yaml", "--seed", "0", "--set", "name=tiny_bad_keep", "--set",
                     "train.keep=last", "--set", "train.patience=2"])
+
+
+def test_skinnet_kd_trains_with_sam_and_a_teacher(workdir, monkeypatch):
+    """SkinNet-KD end to end (DECISIONS.md, section 19): SkinNet from random weights, SAM and a running
+    average of the weights, taught by two runs of the tiny ViT trained in test_pipeline."""
+    monkeypatch.chdir(workdir)
+    from skincancer import train
+    assert Path("runs/tiny/s0/best.pt").exists() and Path("runs/tiny/s1/best.pt").exists()
+    common = ["--config", "configs/tiny.yaml", "--seed", "0", "--set", "model.arch=skinnet", "--set", "model.width=8",
+              "--set", "model.depths=[1, 1, 1, 1]", "--set", "train.sam_rho=0.05", "--set", "train.ema_decay=0.9",
+              "--set", "train.epochs=2", "--set", "train.patience=0"]
+    train.main(common + ["--set", "name=tiny_student"])
+    train.main(common + ["--set", "name=tiny_kd", "--set", "train.kd={teacher: [runs/tiny/s0, runs/tiny/s1], weight: 0.5}"])
+    for name in ("tiny_student", "tiny_kd"):
+        hist = pd.read_csv(f"runs/{name}/s0/history.csv")
+        assert len(hist) == 2 and np.isfinite(hist["loss"]).all()
+        assert Path(f"runs/{name}/s0/preds/test.csv").exists()
+    # the teacher changes the loss, nothing else: same data, same first epoch's draws
+    a, b = pd.read_csv("runs/tiny_student/s0/history.csv"), pd.read_csv("runs/tiny_kd/s0/history.csv")
+    assert a["loss"].iloc[0] != b["loss"].iloc[0]
+    with pytest.raises(ValueError, match="grad_accum"):
+        train.main(common + ["--set", "name=tiny_bad", "--set", "train.grad_accum=2"])

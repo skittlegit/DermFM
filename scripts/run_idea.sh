@@ -4,6 +4,7 @@
 # once an idea has passed step 1).
 #   PY=.venv/Scripts/python bash scripts/run_idea.sh b            # configs/panderm-idea-b.yaml
 #   REF=panderm-c1 PY=python bash scripts/run_idea.sh b   # against a later checkpoint
+#   EXP=skinnet-labels REF=none bash scripts/run_idea.sh -   # a model named by its config, not compared
 # Safe to re-run: seeds with a finished summary.json are skipped.
 set -uo pipefail
 PY=${PY:-python}
@@ -32,5 +33,6 @@ for s in $SEEDS; do
   echo "[$(date +%H:%M)] $EXP seed $s done: $(tail -n 1 "$LOGS/s$s.log")"
 done
 $PY -m skincancer.derive ensemble --exp "$EXP" --splits test ak_side $VAL > "$LOGS/derive.log" 2>&1
+if [ "$REF" = none ]; then echo "[$(date +%H:%M)] $EXP trained and averaged (no reference)"; exit 0; fi
 $PY -m skincancer.compare --a "$REF" --b "$EXP" --splits $VAL | tee "$LOGS/compare_val.log"
 echo "[$(date +%H:%M)] $EXP step 1 done"

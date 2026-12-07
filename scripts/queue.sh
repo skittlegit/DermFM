@@ -10,10 +10,12 @@
 #   bash scripts/queue.sh start b:unseen        # another step 1 rule: gain (default) | guard | unseen
 #   bash scripts/queue.sh start --wait b        # start once the other repository's queue has finished
 #   bash scripts/queue.sh start base c:unseen   # retrain the base model first (scripts/train_base.sh), then ideas against it
+#   bash scripts/queue.sh start skinnet-labels@none skinnet-kd@skinnet-labels:unseen/0
+#                                               # a model named by its config; @none: trained and averaged, not judged
 #   bash scripts/queue.sh status                # running or not, which seed and epoch, time left, last results
 #   bash scripts/queue.sh stop                  # stop this repository's queue and its training now
-# An item is letter[@reference][:rule][/seeds]. With /seeds (e.g. a/0) only those seeds train: a first
-# look, with no step 1 verdict and no test sets, which need all three.
+# An item is letter[@reference][:rule][/seeds], or a config's name in place of the letter. With /seeds
+# (e.g. a/0) only those seeds train: a first look, with no step 1 verdict and no test sets, which need all three.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$(pwd)
@@ -44,14 +46,20 @@ parse() {        # item -> "letter reference rule seeds"
   echo "$l $ref $rule $seeds"
 }
 
+exp_of() {       # letter -> <prefix>-idea-<letter>; a config's own name stays as it is
+  if [ -f "configs/$1.yaml" ]; then echo "$1"; else echo "$PREFIX-idea-$1"; fi
+}
+
 check_items() {
-  local bad=0 l ref rule seeds base=""
+  local bad=0 l ref rule seeds earlier=" "
   for item in "$@"; do
-    [ "$item" = base ] && { base=1; continue; }   # the base model, retrained by scripts/train_base.sh
+    [ "$item" = base ] && { earlier="$earlier$PREFIX "; continue; }   # the base model, retrained by scripts/train_base.sh
     read -r l ref rule seeds <<< "$(parse "$item")"
     [[ $seeds == all || $seeds =~ ^[0-9]+(,[0-9]+)*$ ]] || { echo "seeds $seeds: give them as 0 or 0,1"; bad=1; }
-    [ -f "configs/$PREFIX-idea-$l.yaml" ] || { echo "no configs/$PREFIX-idea-$l.yaml"; bad=1; }
-    [ -d "runs/$ref/avg" ] || [ -n "$base" -a "$ref" = "$PREFIX" ] || { echo "reference $ref has no runs/$ref/avg"; bad=1; }
+    [ -f "configs/$(exp_of "$l").yaml" ] || { echo "no configs/$(exp_of "$l").yaml"; bad=1; }
+    # the reference must exist, or be trained (all seeds) earlier in this queue
+    [ "$ref" = none ] || [ -d "runs/$ref/avg" ] || [[ $earlier == *" $ref "* ]] || { echo "reference $ref has no runs/$ref/avg"; bad=1; }
+    [ "$seeds" = all ] && earlier="$earlier$(exp_of "$l") "
     case $rule in gain|guard|unseen) ;; *) echo "unknown rule $rule (gain | guard | unseen)"; bad=1;; esac
   done
   return $bad
@@ -105,7 +113,7 @@ run() {
       continue
     fi
     read -r l ref rule seeds <<< "$(parse "$item")"
-    e=$PREFIX-idea-$l
+    e=$(exp_of "$l")
     if [ "$seeds" != all ]; then   # a first look: these seeds only
       mkdir -p "runs/$e/logs"
       for s in ${seeds//,/ }; do
@@ -117,8 +125,14 @@ run() {
       done
       continue
     fi
+    if [ "$ref" = none ]; then   # trained and averaged on the validation sets; nothing to judge it against
+      log "$e start (no reference: trained and averaged, not judged)"
+      if EXP=$e REF=none PY=$PY bash scripts/run_idea.sh "$l" >> "$LOG" 2>&1; then log "$e done"
+      else log "$e FAILED"; fi
+      continue
+    fi
     log "$e start (against $ref, step 1 rule: $rule)"
-    if REF=$ref PY=$PY bash scripts/run_idea.sh "$l" >> "$LOG" 2>&1; then
+    if EXP=$e REF=$ref PY=$PY bash scripts/run_idea.sh "$l" >> "$LOG" 2>&1; then
       v=$($PY scripts/step1_gate.py "runs/$e/logs/compare_val.log" "$rule" 2>&1); rc=$?
       log "$e step 1 $v"
       if [ $rc -eq 0 ]; then

@@ -1,5 +1,7 @@
 """Fine-tune PanDerm's ViT: the head alone first (train.head_epochs), then every layer with a
-learning rate that shrinks towards the input (train.layer_decay).
+learning rate that shrinks towards the input (train.layer_decay). Also trains SkinNet from random
+weights, with SAM (train.sam_rho) and, for SkinNet-KD, PanDerm as its teacher (train.kd;
+DECISIONS.md, section 19).
 
     python -m skincancer.train --config configs/panderm.yaml --seed 0
 
@@ -20,7 +22,7 @@ import torch
 import torch.nn as nn
 
 from . import runs
-from .regularize import mix_batch, soft_cross_entropy
+from .regularize import distill_loss, mix_batch, sam_step, soft_cross_entropy
 from .config import load_config
 from .metrics import auc, source_auc
 
@@ -205,6 +207,22 @@ def train(cfg: dict) -> dict:
         raise ValueError("train.mix uses soft targets without class weights: set train.class_weighting to none")
     accum = int(t.get("grad_accum") or 1)       # batches per optimiser step (batch 128 = 32 x 4 in 8 GB)
     smoothing = float(t["label_smoothing"])
+    sam_rho = float(t.get("sam_rho") or 0)      # sharpness-aware minimisation, SkinNet's recipe (section 19)
+    if sam_rho and accum > 1:
+        raise ValueError("train.sam_rho steps on every batch: set train.grad_accum to 1")
+    kd = t.get("kd") or {}                      # {teacher: [run dirs], weight: w, temperature: T} (section 19)
+    teacher = None
+    if kd:
+        from .distill import Teacher
+        kd_weight, kd_temp = float(kd["weight"]), float(kd.get("temperature", 1.0))
+        if not 0 < kd_weight <= 1:
+            raise ValueError(f"train.kd.weight {kd_weight} must be in (0, 1]")
+        teacher = Teacher(kd["teacher"], cfg, dev, kd_temp)
+        print(f"[{cfg['name']} s{cfg['seed']}] teacher: {len(teacher.models)} runs, weight {kd_weight}, "
+              f"temperature {kd_temp}", flush=True)
+
+    def autocast():
+        return torch.autocast(dev.type, enabled=use_amp)
 
     history, best, stale, start = [], {"val_auc": -math.inf}, 0, 0
     resume = rdir / "last.pt"   # written after every epoch, so a stopped run continues where it was
@@ -234,15 +252,30 @@ def train(cfg: dict) -> dict:
         pending = 0
         for x, y in tr_loader:
             x, y = x.to(dev, non_blocking=True), y.to(dev, non_blocking=True)
+            target = None
             if mix:
                 x, target = mix_batch(x, y, len(classes), mix.get("mixup", 0), mix.get("cutmix", 0), mix.get("prob", 1.0))
-            with torch.autocast(dev.type, enabled=use_amp):
-                out = model(x)
-                loss = soft_cross_entropy(out, target, smoothing) if mix else criterion(out, y)
+            p_teacher = teacher(x) if teacher is not None else None   # the very images the student sees
+
+            def loss_of(m, x=x, y=y, target=target, p_teacher=p_teacher):
+                o = m(x)
+                loss = soft_cross_entropy(o, target, smoothing) if target is not None else criterion(o, y)
+                if p_teacher is not None:
+                    loss = distill_loss(o, loss, p_teacher, kd_weight, kd_temp)
+                return o, loss
+
+            if sam_rho:
+                out, loss = sam_step(model, loss_of, opt, scaler, sam_rho, autocast)
+                opt.zero_grad(set_to_none=True)
+                if ema is not None:
+                    ema.update()
+            else:
+                with autocast():
+                    out, loss = loss_of(model)
+                scaler.scale(loss / accum).backward()
+                pending += 1
             hits += (out.argmax(1) == y).sum().item()   # logged only: accuracy on the (augmented, resampled) batches
-            scaler.scale(loss / accum).backward()
-            pending += 1
-            if pending == accum:
+            if not sam_rho and pending == accum:
                 scaler.step(opt)
                 scaler.update()
                 opt.zero_grad(set_to_none=True)

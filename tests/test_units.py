@@ -563,3 +563,99 @@ def test_extra_set_split_by_patient_60_20_20():
 def test_new_validation_parts_are_not_test_only():
     from skincancer.runs import is_test_only
     assert not is_test_only("derm1m_val") and not is_test_only("ddi_val") and is_test_only("ddi_hold")
+
+
+def test_skinnet_student_is_skinnet_from_random_weights():
+    """SkinNet-KD's student (DECISIONS.md, section 19): SkinNet's network, 2.8M parameters, no outside weights."""
+    from skincancer import runs
+    from skincancer.models import SkinNet
+    cfg = load_config("configs/skinnet-labels.yaml")
+    m = runs.build_model(cfg)
+    assert isinstance(m.backbone, SkinNet) and m.dim == 256
+    assert 2.7e6 < sum(p.numel() for p in m.parameters()) < 2.9e6
+    assert m(torch.randn(2, 3, 64, 64)).shape == (2, 2)
+    blk = m.backbone.stages[0][0].eval()                                 # blocks start as the identity
+    x = torch.rand(1, 32, 8, 8)
+    assert torch.allclose(blk(x), x)
+    for key, value in (("weights", "dermfm_zero"), ("grad_checkpointing", True), ("drop_path", 0.1)):
+        bad = load_config("configs/skinnet-labels.yaml")
+        bad["model"][key] = value
+        with pytest.raises(ValueError):
+            runs.build_model(bad)
+    kd = load_config("configs/skinnet-kd.yaml")                         # one difference: the teacher
+    assert {k: v for k, v in kd["train"].items() if k != "kd"} == cfg["train"] and kd["model"] == cfg["model"]
+    assert kd["data"] == cfg["data"] and kd["train"]["kd"]["weight"] == 0.5
+
+
+def test_sam_step_moves_weights_and_restores_batch_norm_once():
+    from skincancer.regularize import sam_step
+    import contextlib
+    torch.manual_seed(0)
+    m = Classifier(2, arch="skinnet", width=8, depths=[1, 1, 1, 1])
+    opt = torch.optim.SGD(m.parameters(), lr=0.1)
+    scaler = torch.amp.GradScaler("cpu", enabled=False)
+    x, y = torch.rand(4, 3, 32, 32), torch.tensor([0, 1, 0, 1])
+    bn = next(mm for mm in m.modules() if isinstance(mm, torch.nn.BatchNorm2d))
+    before = [p.detach().clone() for p in m.parameters()]
+    n_before = int(bn.num_batches_tracked)
+    m.train()
+    out, loss = sam_step(m, lambda mm: (lambda o: (o, torch.nn.functional.cross_entropy(o, y)))(mm(x)), opt, scaler,
+                         0.05, contextlib.nullcontext)
+    assert out.shape == (4, 2) and torch.isfinite(loss)
+    assert any(not torch.equal(a, b) for a, b in zip(before, m.parameters()))   # a step was taken
+    assert bn.momentum == 0.1                                                    # momentum restored
+    assert int(bn.num_batches_tracked) - n_before == 2                           # both passes counted, ...
+    # ... but the second pass, at momentum 0, left the running statistics as the first pass set them
+
+
+def test_distill_loss():
+    from skincancer.regularize import distill_loss
+    F = torch.nn.functional
+    torch.manual_seed(0)
+    logits, y = torch.randn(8, 2), torch.randint(0, 2, (8,))
+    ce = F.cross_entropy(logits, y)
+    # a teacher that is certain of the labels: the teacher's half is the labels' cross-entropy
+    assert distill_loss(logits, ce, F.one_hot(y, 2).float(), 1.0) == pytest.approx(ce.item(), abs=1e-5)
+    # a teacher that agrees with the student adds nothing
+    same = torch.softmax(logits, 1)
+    assert distill_loss(logits, ce, same, 0.5) == pytest.approx(0.5 * ce.item(), abs=1e-6)
+    # at temperature T the student is softened by T and the teacher's part scaled by T^2
+    T, pt = 2.0, torch.softmax(torch.randn(8, 2), 1)
+    kl = F.kl_div(F.log_softmax(logits / T, 1), pt, reduction="batchmean")
+    assert distill_loss(logits, ce, pt, 0.5, T) == pytest.approx(0.5 * ce.item() + 0.5 * T * T * kl.item(), abs=1e-5)
+
+
+def test_teacher_sees_the_students_pixels_and_averages_its_runs(tmp_path):
+    """SkinNet-KD's teacher (section 19): the student's normalisation undone, the teacher's applied;
+    the runs' probabilities averaged; frozen; refuses runs that do not fit the student."""
+    import yaml
+    from skincancer import runs
+    from skincancer.distill import Teacher
+    student = load_config("configs/skinnet-labels.yaml")
+    student["data"]["img_size"] = 64
+    dirs = []
+    for s in (0, 1):
+        cfg = load_config("tests/configs/tiny_vit.yaml")
+        cfg["data"]["norm"] = "half"
+        torch.manual_seed(s)
+        d = tmp_path / f"s{s}"
+        d.mkdir()
+        (d / "config.yaml").write_text(yaml.safe_dump(cfg), encoding="utf-8")
+        torch.save(runs.build_model(cfg).state_dict(), d / "best.pt")
+        dirs.append(str(d))
+    t = Teacher(dirs, student, torch.device("cpu"))
+    assert all(not p.requires_grad for m in t.models for p in m.parameters()) and not t.models[0].training
+    raw = torch.rand(3, 3, 64, 64)                                       # pixels in [0, 1]
+    mean, std = torch.tensor([0.485, 0.456, 0.406]).view(1, 3, 1, 1), torch.tensor([0.229, 0.224, 0.225]).view(1, 3, 1, 1)
+    from skincancer.data.dataset import NORMS
+    assert torch.allclose(mean.flatten(), torch.tensor(NORMS["imagenet"][0])) and torch.allclose(std.flatten(), torch.tensor(NORMS["imagenet"][1]))
+    x = (raw - mean) / std                                                # as the student's loader gives it
+    assert torch.allclose(t.to_teacher(x), (raw - 0.5) / 0.5, atol=1e-5)  # as DermFM-Zero's loader would
+    p = t(x)
+    expected = torch.stack([torch.softmax(m((raw - 0.5) / 0.5), 1) for m in t.models]).mean(0)
+    assert p.shape == (3, 2) and torch.allclose(p.sum(1), torch.ones(3)) and torch.allclose(p, expected, atol=1e-5)
+    wrong = dict(student, data=dict(student["data"], img_size=96))
+    with pytest.raises(ValueError, match="px"):
+        Teacher(dirs, wrong, torch.device("cpu"))
+    with pytest.raises(ValueError):
+        Teacher([], student, torch.device("cpu"))
