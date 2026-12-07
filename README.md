@@ -68,7 +68,7 @@ pytest                                                 # about a minute on CPU: 
 **DermFM-Zero's weights:**
 1. Accept the terms at huggingface.co/redlessone/DermFM-Zero and log in (`huggingface-cli login`).
 2. Download `open_clip_pytorch_model.bin` to `data/weights/dermfm_zero/`.
-3. Save its vision tower as `dermfm_zero_visual.pth`: the `visual.trunk.` tensors with the prefix removed and `head.` dropped. It loads into the ViT key for key ([models/panderm.py](src/skincancer/models/panderm.py)).
+3. Save its vision tower as `dermfm_zero_visual.pth`: the `visual.trunk.` tensors with the prefix removed and `head.` dropped. It loads into the ViT key for key ([models/panderm.py](src/skincancer/models/panderm.py)). Only this file is used afterwards, so the `.bin` can be deleted.
 
 ## Data
 
