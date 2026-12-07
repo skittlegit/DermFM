@@ -20,6 +20,7 @@ The rules this project runs by. The code enforces them. Changing a rule means ch
 - [14. Idea PD: Derm1M drawn half as often (29 Nov 2026)](#14-idea-pd-derm1m-drawn-half-as-often-29-nov-2026)
 - [15. A steadier operating threshold (1 Dec 2026)](#15-a-steadier-operating-threshold-1-dec-2026)
 - [16. Idea PE: PanDerm's own fine-tuning recipe (6 Dec 2026)](#16-idea-pe-panderms-own-fine-tuning-recipe-6-dec-2026)
+- [17. PanDerm is finished (7 Dec 2026)](#17-panderm-is-finished-7-dec-2026)
 
 ## 1. The task and the labels
 
@@ -362,3 +363,13 @@ Missed cancers / false alarms on the test sets at each threshold (%):
 - **Watched, not used:** `midas_val` and `ddi_val` are recorded every epoch in `history.csv` (`eval.watch_splits`); they never pick the epoch.
 - **Why it might help:** much stronger regularisation (drop path, mixing) and a steeper layer decay that keeps the lower blocks closer to the pretrained ones. **Why it might not:** training longer cost `midas_val` 0.059 on the old splits (idea PA, section 9), and the recipe was tuned on larger benchmarks.
 - **Seed 0 first** (about 8 hours): `bash scripts/queue.sh start e:unseen/0`. If it is below all three base seeds on both `midas_val` (0.875 to 0.897) and combined `ddi_val` (0.754 to 0.774), seeds 1 and 2 do not run. Otherwise they do (about 16 hours, `bash scripts/queue.sh start e:unseen`), and PE is judged by section 8 against `panderm` with step 1 rule `unseen`, as PD was. The dark-skin slice is reported and decides nothing (section 14).
+- **Stopped by the user (7 Dec), with no verdict:** "just stop it here we are not improving anyway". Seed 0 ran 9 of 50 epochs on 7 Dec (a first start on 6 Dec ran on the CPU because the laptop's GPU mode had switched the NVIDIA GPU off; it was stopped before its first epoch, and `scripts/queue.sh` now refuses to train without a CUDA GPU). Its single-view watch scores at epoch 8, `midas_val` 0.902 and `ddi_val` 0.781, are not comparable with the base model's (no test-time flips, no epoch chosen, one seed). No test set was scored; the ledger has no rows for it.
+
+## 17. PanDerm is finished (7 Dec 2026)
+
+**Decided by the user (7 Dec):** "just stop it here we are not improving anyway".
+
+- **The final model** is `panderm` as retrained on 28–29 Nov (section 12): DermFM-Zero fine-tuned on 16,325 photos, three seeds averaged, four flips at prediction, the threshold of section 15. Its scores are in the README and `results/panderm/metrics.csv`; its weights are in `checkpoints/panderm/`.
+- **What helped:** only more data of the kind the hard sets hold (DDI-2 and Derm1M, section 12). Every change of method was within the spread between seeds or worse: training longer (section 9), partial fine-tuning (section 11), the text-side blend and more test-time views (section 13), Derm1M drawn half as often (section 14). Idea PE (section 16) was stopped before a verdict.
+- **Known limits:** combined DDI 0.771 on test; at the threshold, 20% of DDI's and 11% of MIDAS's test cancers are missed; mycosis fungoides on dark skin, where 10 cancers per part are too few to measure a fix. No public set of biopsy-proven cancers on dark skin beyond DDI was found (6 Dec).
+- **Next:** distilling PanDerm into SkinNet, which was paused until PanDerm was finished (section 10). SkinNet is re-split 60 / 20 / 20 first. Nothing trains until the user says so.
