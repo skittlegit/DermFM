@@ -21,6 +21,7 @@ The rules this project runs by. The code enforces them. Changing a rule means ch
 - [15. A steadier operating threshold (1 Dec 2026)](#15-a-steadier-operating-threshold-1-dec-2026)
 - [16. Idea PE: PanDerm's own fine-tuning recipe (6 Dec 2026)](#16-idea-pe-panderms-own-fine-tuning-recipe-6-dec-2026)
 - [17. PanDerm is finished (7 Dec 2026)](#17-panderm-is-finished-7-dec-2026)
+- [18. Published DDI accuracies are not comparable (7 Dec 2026)](#18-published-ddi-accuracies-are-not-comparable-7-dec-2026)
 
 ## 1. The task and the labels
 
@@ -373,3 +374,12 @@ Missed cancers / false alarms on the test sets at each threshold (%):
 - **What helped:** only more data of the kind the hard sets hold (DDI-2 and Derm1M, section 12). Every change of method was within the spread between seeds or worse: training longer (section 9), partial fine-tuning (section 11), the text-side blend and more test-time views (section 13), Derm1M drawn half as often (section 14). Idea PE (section 16) was stopped before a verdict.
 - **Known limits:** combined DDI 0.771 on test; at the threshold, 20% of DDI's and 11% of MIDAS's test cancers are missed; mycosis fungoides on dark skin, where 10 cancers per part are too few to measure a fix. No public set of biopsy-proven cancers on dark skin beyond DDI was found (6 Dec).
 - **Next:** distilling PanDerm into SkinNet, which was paused until PanDerm was finished (section 10). SkinNet is re-split 60 / 20 / 20 first. Nothing trains until the user says so.
+
+## 18. Published DDI accuracies are not comparable (7 Dec 2026)
+
+**Decided by the user (7 Dec):** "ok note this done we wont go with it". We do not rerun other papers' DDI protocols.
+
+- **What was checked.** The highest DDI figures found are accuracies, not AUCs: cgDDI 90.9% (Carrión and Norouzi, MICCAI 2026, arXiv 2607.12987) and PatchAlign 87.4% (MICCAI 2024, arXiv 2409.04975), DDI alone, cancer against not cancer, ViT-B/16. A "Bias-Aware Transfer Framework" quoted at 91.2% accuracy and 0.919 AUC was not found anywhere, and as described (trained and tested on ISIC and DDI together) it would not be a DDI score.
+- **Why they are not comparable.** PatchAlign's public code (github.com/aayushmanace/PatchAlign24, `train_PatchAlign_DDI_InDomain.py`, lines 286–306) splits DDI 80 / 20 with no validation part, scores the 20% after every epoch and keeps the epoch with the best accuracy on it; cgDDI adopts PatchAlign's protocol. The reported number is the best of many looks at about 131 test photos, where one photo is 0.76 points: optimistic by an unknown amount. Section 7 forbids exactly this.
+- **The cleanest published comparison** remains the DDI paper (Daneshjou et al., Science Advances 2022): models fine-tuned on DDI, epoch chosen on validation loss, 20 random 60 / 20 / 20 splits, AUC 0.72–0.74 on skin types I–II and 0.74–0.77 on V–VI. Ours on DDI's part of `ddi_hold`: 0.759 on all skin types, 0.697 on V–VI (10 cancers).
+- **Accuracy on DDI** says little about catching cancer: calling every photo benign scores 73.7% on DDI's part of `ddi_hold`. Ours is 71.4% at P(cancer) 0.5 and 60.2% at the threshold of section 15, which is set to miss fewer cancers.
