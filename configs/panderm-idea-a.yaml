@@ -1,9 +1,0 @@
-# Idea PA (DECISIONS.md, section 11): partial fine-tuning. The base model's recipe, but only
-# DermFM-Zero's top 2 of 24 blocks (with the final norm) and the head train; the patch embedding and
-# the 22 blocks below stay as pretrained. Gradient checkpointing off: with the lower blocks frozen
-# it is not needed to fit 8 GB, and it changes no number, only memory and time.
-extends: panderm.yaml
-name: panderm-idea-a
-model:
-  train_blocks: 2
-  grad_checkpointing: false

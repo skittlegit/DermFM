@@ -48,7 +48,7 @@ from .dedup import cosine_pairs, embed, hash_pairs, phash_ints
 EXTRA_DIR = Path("data/extra")
 EXTRA_SPLIT = "train_extra"
 NOT_EVALUATION = {"train", "excluded"}   # duplicates of these cannot leak into a score
-TRAINED_EXTRAS = ["milk10k", "derm1m_mf", "ddi2"]   # the extra sets the base model trains on (configs/panderm.yaml)
+TRAINED_EXTRAS = ["milk10k", "derm1m_mf", "ddi2"]   # the extra sets the base model trains on (configs/dermfm.yaml)
 
 
 def derm7pt_rows(root: Path) -> pd.DataFrame:

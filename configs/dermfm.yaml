@@ -1,11 +1,10 @@
-# PanDerm, the base model (DECISIONS.md, sections 4 to 6):
+# DermFM, the final model (DECISIONS.md, sections 4 to 6, 12, 15 and 17; named panderm until 7 Dec 2026):
 # DermFM-Zero's vision encoder (PanDerm's ViT-L/16 trained further on dermatology image-text pairs;
 # Yan et al. 2026, hf redlessone/DermFM-Zero, gated, CC BY-NC-ND 4.0; data/weights/dermfm_zero/,
 # never redistributed), fine-tuned: the head alone for 3 epochs, then every layer with a learning
-# rate that shrinks towards the input. Every idea starts here; the first one kept
-# becomes checkpoint 1 (panderm-c1).
+# rate that shrinks towards the input.
 extends: data.yaml
-name: panderm                  # runs go to runs/<name>/s<seed>/ (skincancer/paths.py)
+name: dermfm                   # runs go to runs/<name>/s<seed>/ (skincancer/paths.py)
 seed: 0
 runs_dir: runs
 results_dir: results

@@ -1,6 +1,6 @@
 # Decisions
 
-The rules this project runs by. The code enforces them. Changing a rule means changing it here, in the code, and re-running whatever it touches. New decisions are added as numbered sections at the end, written before the run they govern.
+The rules this project runs by, and the record of every decision. The code enforces them. The repository and its model were named PanDerm (`panderm`) until 7 Dec 2026 (section 20). Changing a rule means changing it here, in the code, and re-running whatever it touches. New decisions are added as numbered sections at the end, written before the run they govern.
 
 **Contents**
 
@@ -22,7 +22,8 @@ The rules this project runs by. The code enforces them. Changing a rule means ch
 - [16. Idea PE: PanDerm's own fine-tuning recipe (6 Dec 2026)](#16-idea-pe-panderms-own-fine-tuning-recipe-6-dec-2026)
 - [17. PanDerm is finished (7 Dec 2026)](#17-panderm-is-finished-7-dec-2026)
 - [18. Published DDI accuracies are not comparable (7 Dec 2026)](#18-published-ddi-accuracies-are-not-comparable-7-dec-2026)
-- [19. SkinNet-KD: PanDerm distilled into SkinNet (7 Dec 2026)](#19-skinnet-kd-panderm-distilled-into-skinnet-7-dec-2026)
+- [19. SkinNet-KD: moved to skittlegit/SkinNet (7 Dec 2026)](#19-skinnet-kd-moved-to-skittlegitskinnet-7-dec-2026)
+- [20. Renamed DermFM; the repository cut to the final model (7 Dec 2026)](#20-renamed-dermfm-the-repository-cut-to-the-final-model-7-dec-2026)
 
 ## 1. The task and the labels
 
@@ -385,51 +386,25 @@ Missed cancers / false alarms on the test sets at each threshold (%):
 - **The cleanest published comparison** remains the DDI paper (Daneshjou et al., Science Advances 2022): models fine-tuned on DDI, epoch chosen on validation loss, 20 random 60 / 20 / 20 splits, AUC 0.72–0.74 on skin types I–II and 0.74–0.77 on V–VI. Ours on DDI's part of `ddi_hold`: 0.759 on all skin types, 0.697 on V–VI (10 cancers).
 - **Accuracy on DDI** says little about catching cancer: calling every photo benign scores 73.7% on DDI's part of `ddi_hold`. Ours is 71.4% at P(cancer) 0.5 and 60.2% at the threshold of section 15, which is set to miss fewer cancers.
 
-## 19. SkinNet-KD: PanDerm distilled into SkinNet (7 Dec 2026)
+## 19. SkinNet-KD: moved to skittlegit/SkinNet (7 Dec 2026)
 
-**Asked for by the user (7 Dec):** "well do a proper distill into skinnet to get a great model which is small", then "start with writing the plan first". Written before any code or training. SkinNet's own repository (skittlegit/SkinNet, private since 7 Dec) planned this as a separately named model, `skinnet-kd`, never mixed into SkinNet's checkpoints (its DECISIONS, sections 32 and 33).
+The plan to distil the final model into SkinNet was first written here (commit de9f83e) and its code added (commit 2f8ed99). The same day, before any model trained with the teacher, the user moved it to SkinNet's repository: "the new skinnet which is getting distilled should be the baseline and fresh and it should have fresh naming scheme and everything", and SkinNet's repository, not this one, as its home. The plan, the code and the run started here (6 epochs of the control, then named `skinnet-labels`) went there; see its `DECISIONS.md`, section 19. Nothing of it stays here.
 
-**The goal.** A model about 100 times smaller than PanDerm (2.8 million parameters against 304 million) that keeps as much of PanDerm's score on the unseen hospitals as it can.
+- **Teacher's speed, measured here (7 Dec):** the final model's three seeds score 59 photos a second together on the laptop's RTX 4060 and use 2.1 GB of its 8.
 
-**Where it runs: here, on PanDerm's data and splits.**
-- The teacher must never have trained on a photo the student is tested on. PanDerm trained on this repository's 60 / 20 / 20 splits; SkinNet's own splits are different (and not yet 60 / 20 / 20), so a student trained there would be tested on photos PanDerm learned. Here the student's test photos are PanDerm's test photos, which PanDerm never saw.
-- The student trains on exactly PanDerm's 16,325 training photos (section 12) and is chosen on the same `val` + `milk10k_val`. The test sets, the ledger and section 8's steps are PanDerm's.
-- SkinNet's checkpoint 5 is not comparable: it was trained on its own splits, some of whose training photos are in this repository's test sets. It is not scored here.
+## 20. Renamed DermFM; the repository cut to the final model (7 Dec 2026)
 
-**The student.** SkinNet, the residual network of SkinNet's repository (`models/skinnet.py`, width 32, blocks [2, 2, 2, 2], 2.8 million parameters), copied in unchanged, from random weights: nothing in it is pretrained. Trained with SkinNet's checkpoint 5 recipe:
+**Decided by the user (7 Dec):** "renaming PanDerm to DermFM will be better", for the repository, its folder and the model; and "most of it was discarded anyway so itll be better if we record everything but keep it barebone so we remove all unnesary stuff".
 
-| Setting | Value |
-| --- | --- |
-| Epochs | 60, warm-up 3, no early stopping; the best epoch on `val` + `milk10k_val` kept |
-| Optimiser | AdamW, learning rate 1e-3, weight decay 0.05, batch 32, cosine schedule |
-| Flat minima | SAM, rho 0.05; running average of the weights, decay 0.9995 (validated and kept) |
-| Sampling | cancer and not cancer drawn equally inside each dataset (`source_class`), as PanDerm |
-| Augmentation, image size | PanDerm's, the same as SkinNet's (crop 224, flips, rotation, brightness and contrast, blur, cut-outs; no colour shifts), normalised with ImageNet's mean and std as SkinNet |
-| Prediction | four flips averaged; the threshold by section 15's rule on the student's own `midas_val`, `ddi_val` and `milk10k_val` |
+**The rename.** The repository is skittlegit/DermFM (GitHub redirects the old address) and the model `dermfm`: config `configs/dermfm.yaml`, `runs/dermfm/`, `checkpoints/dermfm/`, `results/dermfm/`, and its rows in `runs/final_ledger.csv`. Sections 1 to 19 keep the old name, `panderm`, as written at the time. The ViT's code names (`panderm_large`, `models/panderm.py`) stay: the network is PanDerm's. The discarded ideas' ledger rows keep their names (`panderm-idea-<letter>`), as do the earlier ledgers.
 
-**Two models, one difference.**
-1. **`skinnet-labels`, the baseline:** the student trained on the labels alone (cross-entropy, label smoothing 0.1). What SkinNet reaches on this data without PanDerm.
-2. **`skinnet-kd`:** the same, with the teacher added. Everything else is identical, seed for seed.
+**Kept:** the final model and what builds and scores it: the data pipeline and tables, training (head-only epochs, layer decay, early stopping), prediction and the ledger, the seed average, evaluation and the threshold, `scripts/train_base.sh`, their tests, the weights, runs and metrics; this file, `docs/IDEAS.md`, `docs/DATA_PLAN.md` and `docs/LABEL_MAP_REVIEW.md` as the record.
 
-**The teacher** (Beyer et al., "Knowledge distillation: A good teacher is patient and consistent", CVPR 2022):
-- **Who:** the final PanDerm (section 17), its three seeds' probabilities averaged, frozen, in half precision. No flips: the student's view is already augmented.
-- **Consistent:** the teacher scores the very crop the student is trained on that step (the student's normalisation undone and DermFM-Zero's applied), not a fixed clean copy of the photo. So the student learns PanDerm's answer on every view it sees.
-- **Cost, measured on this laptop (7 Dec):** the three seeds together score 59 photos a second and use 2.1 GB of the GPU's 8, so the teacher adds about 4.6 minutes per epoch.
+**Removed** (copied first to `backups/panderm-before-dermfm-cleanup-2026-12-07/` beside the repositories, with a bundle of the full git history; in git at tag `panderm-before-cleanup`):
+- the configs of ideas PA, PB, PC and PE, and PE's run (4.6 GB; section 16);
+- the runs of the checks of section 13 (`tta_check`, `zeroshot`) and the queue's log;
+- code only the discarded ideas used: partial fine-tuning (section 11), mixup and CutMix, drop path and gradient accumulation (section 16), the weight average, colour shifts in augmentation, the blend of two models (section 13);
+- the idea machinery, since no more ideas will train here: the queue, step 1 and its rule, step 2, the paired comparison and checkpoint adoption (section 8), and `docs/CHECKPOINTS.md`;
+- the SkinNet code (section 19).
 
-**The loss of `skinnet-kd`:** half the labels, half the teacher.
-- 0.5 × cross-entropy with the labels (label smoothing 0.1) + 0.5 × KL divergence from the teacher's probabilities to the student's, temperature 1.
-- **Why not the teacher alone,** as Beyer et al. do: PanDerm trained on these same photos, so on them it is surer than it is on new photos, and the labels guard against its mistakes. **Why 0.5:** set here once, not tuned; another weight would be a new idea.
-
-**How it is judged.**
-- **Step 1 (section 8, rule `unseen`, as for PD and PE):** `skinnet-kd` against `skinnet-labels`, three seeds each. It passes if it is higher on at least one of `midas_val` and combined `ddi_val`, and lower on neither by a supported amount. `val` and `milk10k_val` are reported and decide nothing.
-- **Step 2:** if it passes, both models are scored once on every test set, recorded in the ledger, and kept by section 8's rule. If it fails, neither is scored on a test set.
-- **Also reported, deciding nothing:** the gap to PanDerm on each set, the missed-cancer rates at the threshold, and size and speed (parameters, megabytes on disk, milliseconds per photo on the laptop's CPU and GPU).
-- **What happens to the result** is the user's decision: whether `skinnet-kd` becomes the small model, and whether it is copied back to SkinNet's repository.
-
-**Order and time** (each step waits for the one before; a status after every seed):
-1. Code and tests: the student and SAM copied from SkinNet's repository, the teacher and the loss in `train.py`, configs `configs/skinnet-labels.yaml` and `configs/skinnet-kd.yaml`. Committed before training.
-2. `skinnet-labels`, three seeds: about 3 hours.
-3. `skinnet-kd` seed 0: about 6 hours (60 epochs at about 5.6 minutes). If it is below all three `skinnet-labels` seeds on both `midas_val` and `ddi_val`, seeds 1 and 2 do not run, as for PE.
-4. Otherwise `skinnet-kd` seeds 1 and 2: about 12 hours, then step 1 and, if it passes, step 2.
-
-**Not in this plan, for later if the first one helps:** a longer schedule (Beyer et al. find distillation keeps improving for hundreds of epochs); mixup with the teacher scoring the mixed image ("function matching"); and Derm1M's unlabelled photos labelled by the teacher alone, leaving out every photo in a Derm1M validation or test part. Each would be planned here first.
+Sections 8 and 9 still describe how ideas were judged and recorded; the scripts they name are in the tag and the backup.

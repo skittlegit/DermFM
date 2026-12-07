@@ -1,9 +1,7 @@
-"""Fine-tune PanDerm's ViT: the head alone first (train.head_epochs), then every layer with a
-learning rate that shrinks towards the input (train.layer_decay). Also trains SkinNet from random
-weights, with SAM (train.sam_rho) and, for SkinNet-KD, PanDerm as its teacher (train.kd;
-DECISIONS.md, section 19).
+"""Fine-tune DermFM-Zero's ViT: the head alone first (train.head_epochs), then every layer with a
+learning rate that shrinks towards the input (train.layer_decay).
 
-    python -m skincancer.train --config configs/panderm.yaml --seed 0
+    python -m skincancer.train --config configs/dermfm.yaml --seed 0
 
 Writes runs/<name>/s<seed>/: best.pt, config.yaml, history.csv, summary.json and
 preds/<split>.csv for every split in eval.splits.
@@ -22,7 +20,6 @@ import torch
 import torch.nn as nn
 
 from . import runs
-from .regularize import distill_loss, mix_batch, sam_step, soft_cross_entropy
 from .config import load_config
 from .metrics import auc, source_auc
 
@@ -84,49 +81,6 @@ def make_scheduler(opt, epochs: int, warmup: int = 0, head_epochs: int = 0, head
         opt, [head(g) if g.get("head") and head_epochs else body for g in opt.param_groups])
 
 
-class WeightAverage:
-    """A running average of the network's weights (train.ema_decay): every
-    `every` training steps avg <- avg + (1 - decay**every) * (weights - avg), so `decay` is the
-    per-step rate and about 1 / (1 - decay) steps carry most of the weight. Kept in CPU memory: a
-    second copy of PanDerm Large on the GPU would not fit in 8 GB. swap() exchanges the network's
-    weights with the average, in place; a second swap() puts them back. Batch norm's running
-    statistics, if any, are averaged with the weights, so the averaged weights are never
-    paired with statistics gathered for other weights."""
-
-    def __init__(self, model, decay: float, every: int = 1):
-        self.params = list(model.parameters()) + [b for b in model.buffers() if b.dtype.is_floating_point]
-        self.avg = [p.detach().to("cpu", copy=True) for p in self.params]
-        pin = self.params[0].is_cuda
-        self.buf = [torch.empty_like(a, pin_memory=pin) for a in self.avg]
-        self.weight, self.every, self.steps = 1 - decay ** every, every, 0
-
-    @torch.no_grad()
-    def update(self):
-        self.steps += 1
-        if self.steps % self.every:
-            return
-        for b, p in zip(self.buf, self.params):
-            b.copy_(p, non_blocking=True)
-        if self.params[0].is_cuda:
-            torch.cuda.synchronize()
-        torch._foreach_lerp_(self.avg, self.buf, self.weight)
-
-    @torch.no_grad()
-    def swap(self):
-        for b, a, p in zip(self.buf, self.avg, self.params):
-            b.copy_(p)
-            p.copy_(a)
-            a.copy_(b)
-
-    def state_dict(self) -> dict:
-        return {"avg": self.avg, "steps": self.steps}
-
-    def load_state_dict(self, st: dict):
-        for a, s in zip(self.avg, st["avg"]):
-            a.copy_(s)
-        self.steps = st["steps"]
-
-
 def param_groups(model, lr: float, layer_decay: float | None = None) -> list[dict]:
     """Parameter groups for AdamW. The linear head is its own group, marked `head`. With
     layer_decay (PanDerm's ViT only) each transformer block's rate is the one above it times
@@ -174,16 +128,6 @@ def train(cfg: dict) -> dict:
         raise ValueError("train.sampling already balances the classes: set train.class_weighting to none")
     select_metric = t.get("select_metric", "auc")
     val_source = val_df["dataset"].to_numpy()
-    keep = t.get("keep", "best")   # best: the epoch with the best val score; last: the final epoch
-    if keep not in ("best", "last"):
-        raise ValueError(f"unknown train.keep {keep!r}")
-    if keep == "last" and t["patience"]:
-        raise ValueError("train.keep: last trains every epoch: set train.patience to 0")
-    # Scored every epoch for the record only (history.csv): they never pick the epoch or stop training.
-    watch = list(cfg["eval"].get("watch_splits") or [])
-    watch_df = runs.labelled(runs.split_rows(manifest, watch), cfg) if watch else val_df.iloc[:0]
-    watch_split = watch_df["split"].to_numpy()
-    n_val = len(val_df)
 
     model = runs.build_model(cfg)
     model = model.to(dev)
@@ -192,7 +136,7 @@ def train(cfg: dict) -> dict:
           f"params={n_params / 1e6:.2f}M device={dev}")
     tr_loader = runs.make_loader(train_df, cfg, train=True, seed=cfg["seed"], drop_last=True,
                                  sample_weights=sampling)
-    val_loader = runs.make_loader(pd.concat([val_df, watch_df], ignore_index=True), cfg, train=False)   # one loader, no more workers
+    val_loader = runs.make_loader(val_df, cfg, train=False)
     y_all = np.asarray(val_loader.dataset.labels)
     criterion = nn.CrossEntropyLoss(weight=torch.tensor(weights, dtype=torch.float32, device=dev),
                                     label_smoothing=float(t["label_smoothing"]))
@@ -201,28 +145,6 @@ def train(cfg: dict) -> dict:
     sched = make_scheduler(opt, t["epochs"], t["warmup_epochs"], t.get("head_epochs", 0), t.get("head_lr"))
     use_amp = t["amp"] and dev.type == "cuda"
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
-    ema = WeightAverage(model, t["ema_decay"], t.get("ema_every", 1)) if t.get("ema_decay") else None
-    mix = t.get("mix") or {}                    # {mixup: alpha, cutmix: alpha, prob: p} (PanDerm's own recipe, on hold; section 11)
-    if mix and t["class_weighting"] != "none":
-        raise ValueError("train.mix uses soft targets without class weights: set train.class_weighting to none")
-    accum = int(t.get("grad_accum") or 1)       # batches per optimiser step (batch 128 = 32 x 4 in 8 GB)
-    smoothing = float(t["label_smoothing"])
-    sam_rho = float(t.get("sam_rho") or 0)      # sharpness-aware minimisation, SkinNet's recipe (section 19)
-    if sam_rho and accum > 1:
-        raise ValueError("train.sam_rho steps on every batch: set train.grad_accum to 1")
-    kd = t.get("kd") or {}                      # {teacher: [run dirs], weight: w, temperature: T} (section 19)
-    teacher = None
-    if kd:
-        from .distill import Teacher
-        kd_weight, kd_temp = float(kd["weight"]), float(kd.get("temperature", 1.0))
-        if not 0 < kd_weight <= 1:
-            raise ValueError(f"train.kd.weight {kd_weight} must be in (0, 1]")
-        teacher = Teacher(kd["teacher"], cfg, dev, kd_temp)
-        print(f"[{cfg['name']} s{cfg['seed']}] teacher: {len(teacher.models)} runs, weight {kd_weight}, "
-              f"temperature {kd_temp}", flush=True)
-
-    def autocast():
-        return torch.autocast(dev.type, enabled=use_amp)
 
     history, best, stale, start = [], {"val_auc": -math.inf}, 0, 0
     resume = rdir / "last.pt"   # written after every epoch, so a stopped run continues where it was
@@ -238,8 +160,6 @@ def train(cfg: dict) -> dict:
             torch.cuda.set_rng_state_all(st["cuda_rng"])
         np.random.set_state(st["np_rng"])
         random.setstate(st["py_rng"])
-        if ema is not None:
-            ema.load_state_dict(st["ema"])
         history, best, stale, start = st["history"], st["best"], st["stale"], st["epoch"] + 1
         print(f"[{cfg['name']} s{cfg['seed']}] resumed after epoch {st['epoch']}", flush=True)
     for ep in range(start, t["epochs"]):
@@ -248,61 +168,26 @@ def train(cfg: dict) -> dict:
         t0 = time.time()
         model.train()
         tot, n, hits = 0.0, 0, 0
-        opt.zero_grad(set_to_none=True)
-        pending = 0
         for x, y in tr_loader:
             x, y = x.to(dev, non_blocking=True), y.to(dev, non_blocking=True)
-            target = None
-            if mix:
-                x, target = mix_batch(x, y, len(classes), mix.get("mixup", 0), mix.get("cutmix", 0), mix.get("prob", 1.0))
-            p_teacher = teacher(x) if teacher is not None else None   # the very images the student sees
-
-            def loss_of(m, x=x, y=y, target=target, p_teacher=p_teacher):
-                o = m(x)
-                loss = soft_cross_entropy(o, target, smoothing) if target is not None else criterion(o, y)
-                if p_teacher is not None:
-                    loss = distill_loss(o, loss, p_teacher, kd_weight, kd_temp)
-                return o, loss
-
-            if sam_rho:
-                out, loss = sam_step(model, loss_of, opt, scaler, sam_rho, autocast)
-                opt.zero_grad(set_to_none=True)
-                if ema is not None:
-                    ema.update()
-            else:
-                with autocast():
-                    out, loss = loss_of(model)
-                scaler.scale(loss / accum).backward()
-                pending += 1
+            with torch.autocast(dev.type, enabled=use_amp):
+                out = model(x)
+                loss = criterion(out, y)
             hits += (out.argmax(1) == y).sum().item()   # logged only: accuracy on the (augmented, resampled) batches
-            if not sam_rho and pending == accum:
-                scaler.step(opt)
-                scaler.update()
-                opt.zero_grad(set_to_none=True)
-                pending = 0
-                if ema is not None:
-                    ema.update()
-            tot += loss.item() * len(y)
-            n += len(y)
-        if pending:                                     # the epoch's last, smaller accumulation
+            opt.zero_grad(set_to_none=True)
+            scaler.scale(loss).backward()
             scaler.step(opt)
             scaler.update()
-            opt.zero_grad(set_to_none=True)
-            if ema is not None:
-                ema.update()
+            tot += loss.item() * len(y)
+            n += len(y)
         lr = opt.param_groups[-1]["lr"]   # the top of the backbone (the head's is the same after head_epochs)
         sched.step()
         model.eval()
-        if ema is not None:   # validate, select and keep the averaged weights
-            ema.swap()
-        p_all = runs.infer(model, val_loader)
-        pv, yv = p_all[:n_val], y_all[:n_val]
-        pw, yw = p_all[n_val:], y_all[n_val:]
-        watched = {f"{s}_auc": auc(yw[watch_split == s] == 1, pw[watch_split == s, 1]) for s in watch}
+        pv, yv = runs.infer(model, val_loader), y_all
         val_auc = selection_score(yv, pv[:, 1], val_source, select_metric)
         val_loss = float(-np.mean(np.log(np.clip(pv[np.arange(len(yv)), yv], 1e-7, 1.0))))
         rec = {"epoch": ep, "lr": lr, "loss": tot / max(n, 1), "train_acc": hits / max(n, 1), "val_loss": val_loss,
-               "val_acc": float((pv.argmax(1) == yv).mean()), "val_auc": val_auc, **watched, "secs": round(time.time() - t0, 1)}
+               "val_acc": float((pv.argmax(1) == yv).mean()), "val_auc": val_auc, "secs": round(time.time() - t0, 1)}
         history.append(rec)
         print("  " + "  ".join(f"{k}={v:.4g}" if isinstance(v, float) else f"{k}={v}" for k, v in rec.items()),
               flush=True)
@@ -313,24 +198,21 @@ def train(cfg: dict) -> dict:
             stale = 0
         else:
             stale += 1
-        if keep == "last" or stale == 0:   # best.pt holds the kept weights: the best epoch so far, or this one
+        if stale == 0:   # best.pt holds the best epoch so far
             torch.save(model.state_dict(), rdir / "best.pt")
-        if ema is not None:
-            ema.swap()        # back to the trained weights, which training continues from
         tmp = rdir / "last.pt.tmp"
         torch.save({"epoch": ep, "model": model.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(),
                     "scaler": scaler.state_dict(), "loader_rng": tr_loader.generator.get_state(),
                     "torch_rng": torch.get_rng_state(),
                     "cuda_rng": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None,
                     "np_rng": np.random.get_state(), "py_rng": random.getstate(),
-                    "history": history, "best": best, "stale": stale,
-                    "ema": ema.state_dict() if ema is not None else None}, tmp)
+                    "history": history, "best": best, "stale": stale}, tmp)
         tmp.replace(resume)
         if t["patience"] and stale >= t["patience"]:
             break
     if not (rdir / "best.pt").exists():
         torch.save(model.state_dict(), rdir / "best.pt")
-    runs.write_json({"best": best, "select_metric": select_metric, "keep": keep, "epochs_run": len(history), "n_train": len(train_df), "n_val": len(val_df),
+    runs.write_json({"best": best, "select_metric": select_metric, "epochs_run": len(history), "n_train": len(train_df), "n_val": len(val_df),
                      "n_params": n_params, "class_counts": dict(zip(classes, counts.tolist())),
                      "loss_weights": dict(zip(classes, weights.tolist()))}, rdir / "summary.json")
     resume.unlink(missing_ok=True)   # finished: the resume state is no longer needed (several GB for PanDerm)
@@ -354,7 +236,7 @@ def train(cfg: dict) -> dict:
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--config", default="configs/panderm.yaml")
+    ap.add_argument("--config", default="configs/dermfm.yaml")
     ap.add_argument("--seed", type=int)
     ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE")
     ap.add_argument("--overwrite", action="store_true")
