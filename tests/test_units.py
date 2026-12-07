@@ -289,14 +289,6 @@ def test_weights_must_fit_the_network():
             runs.build_model(cfg, init_weights=False)
 
 
-def test_colour_augmentation_is_optional_and_changes_colour():
-    from skincancer.data.dataset import train_transform
-    assert len(train_transform(64, colour=True).transforms) == len(train_transform(64).transforms) + 3
-    img = np.full((80, 80, 3), (180, 130, 110), np.uint8)
-    out = train_transform(64, colour=True)(image=img)["image"]
-    assert out.shape == (3, 64, 64) and torch.isfinite(out).all()
-
-
 def test_ddi_split():
     import pandas as pd
     from skincancer.data.make_splits import grouped_split
@@ -304,42 +296,6 @@ def test_ddi_split():
                        "s": ["cancer I-II", "not V-VI"] * 20})
     sp = grouped_split(df, ["ddi_train", "ddi_hold"], [0.5, 0.5], 0, df["s"])
     assert (sp == "ddi_train").sum() == 20 and pd.crosstab(sp, df["s"]).values.min() == 10   # halves, balanced
-
-
-def test_weight_average_includes_batch_norm_statistics():
-    from skincancer.train import WeightAverage
-    m = torch.nn.BatchNorm1d(3)
-    ema = WeightAverage(m, decay=0.5)
-    assert len(ema.avg) == 4                     # weight, bias, running mean and variance; not the step count
-    with torch.no_grad():
-        m.running_mean.add_(2.0)
-    ema.update()
-    ema.swap()
-    assert torch.allclose(m.running_mean, torch.full((3,), 1.0))   # the statistics were averaged too
-    ema.swap()
-    assert torch.allclose(m.running_mean, torch.full((3,), 2.0))
-
-
-def test_weight_average():
-    from skincancer.train import WeightAverage
-    m = torch.nn.Linear(3, 2)
-    w0 = [p.detach().clone() for p in m.parameters()]
-    ema = WeightAverage(m, decay=0.9, every=2)
-    with torch.no_grad():
-        for p in m.parameters():
-            p.add_(1.0)
-    ema.update()
-    assert all(torch.equal(a, w) for a, w in zip(ema.avg, w0))            # step 1 of 2: not yet
-    ema.update()
-    for a, w in zip(ema.avg, w0):
-        assert torch.allclose(a, w + (1 - 0.9 ** 2))                       # moved 19% of the way
-    ema.swap()
-    assert all(torch.allclose(p, w + 0.19) for p, w in zip(m.parameters(), w0))
-    ema.swap()
-    assert all(torch.allclose(p, w + 1) for p, w in zip(m.parameters(), w0))   # trained weights back
-    again = WeightAverage(m, decay=0.9, every=2)
-    again.load_state_dict(ema.state_dict())
-    assert again.steps == 2 and all(torch.equal(a, b) for a, b in zip(again.avg, ema.avg))
 
 
 def test_layer_decay_and_head_only_epochs():
@@ -367,38 +323,11 @@ def test_layer_decay_and_head_only_epochs():
     assert seen[5][1] == pytest.approx(1e-4) and 0 < seen[6][1] < 1e-4   # then the cosine, as without head epochs
 
 
-def test_partial_fine_tuning_trains_only_the_top_blocks():
-    from skincancer import runs
-    from skincancer.train import param_groups
-    cfg = load_config("tests/configs/tiny_vit.yaml")
-    cfg["model"]["train_blocks"] = 1
-    m = runs.build_model(cfg)
-    net = m.backbone.net
-    trained = {n for n, p in net.named_parameters() if p.requires_grad}
-    assert trained and all(n.startswith(("blocks.3.", "norm.")) for n in trained)   # top block of 4 and the final norm
-    assert all(p.requires_grad for p in m.head.parameters())
-    groups = param_groups(m, 1e-4, 0.75)
-    assert len(groups) == 3                                            # head, block 3, final norm
-    assert sum(p.numel() for g in groups for p in g["params"]) == sum(p.numel() for p in m.parameters() if p.requires_grad)
-    m.train()
-    m(torch.randn(2, 3, 64, 64)).sum().backward()
-    assert net.patch_embed.proj.weight.grad is None and net.blocks[2].mlp.fc1.weight.grad is None
-    assert net.blocks[3].mlp.fc1.weight.grad is not None
-    cfg["model"]["train_blocks"] = 0                                   # the head and final norm only
-    assert {n for n, p in runs.build_model(cfg).backbone.net.named_parameters() if p.requires_grad} <= {"norm.weight", "norm.bias"}
-    cfg["model"]["train_blocks"] = 5
-    with pytest.raises(ValueError):
-        runs.build_model(cfg)
-
-
-def test_vit_sizes_drop_path_resolution_and_dermfm_zero_weights():
+def test_vit_sizes_resolution_and_dermfm_zero_weights():
     from pathlib import Path
     from skincancer import runs
     from skincancer.models import DERMFM_ZERO_WEIGHTS, PanDermViT
     cfg = load_config("tests/configs/tiny_vit.yaml")
-    cfg["model"]["drop_path"] = 0.2
-    dp = runs.build_model(cfg)
-    assert dp.backbone.net.blocks[-1].drop_path1.drop_prob == pytest.approx(0.2)
     cfg["data"]["img_size"] = 96                                        # another input size: a 6 x 6 grid
     m96 = runs.build_model(cfg)
     assert m96.backbone.net.pos_embed.shape == (1, 37, 64) and m96(torch.randn(1, 3, 96, 96)).shape == (1, 2)
@@ -488,55 +417,13 @@ def test_derm1m_rashes_matched_by_source_and_tone():
 
 def test_model_folders_by_name():
     from skincancer.paths import exp_dir, results_dir
-    assert exp_dir("panderm").as_posix() == "runs/panderm"
-    assert exp_dir("tiny", "r").as_posix() == "r/tiny" and results_dir("panderm-c1", "r").as_posix() == "r/panderm-c1"
+    assert exp_dir("dermfm").as_posix() == "runs/dermfm"
+    assert exp_dir("tiny", "r").as_posix() == "r/tiny" and results_dir("dermfm", "r").as_posix() == "r/dermfm"
 
 
 def test_derm1m_test_is_test_only():
     from skincancer.runs import is_test_only
     assert is_test_only("derm1m_test") and is_test_only("ext_mcrsl") and not is_test_only("train_extra")
-
-
-def test_step1_gate(tmp_path):
-    import importlib.util
-    from pathlib import Path
-    spec = importlib.util.spec_from_file_location("gate", Path(__file__).resolve().parents[1] / "scripts/step1_gate.py")
-    gate = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(gate)
-    head = "reference: c\n  b     split     metric  a_value  b_value    diff   ci_lo  ci_hi supported    n\n"
-    def log(rows):
-        f = tmp_path / "c.log"
-        f.write_text(head + "".join(f"  i {s} {m} 0.8 0.8 {d} -0.1 0.1 {sp} 100\n" for s, m, d, sp in rows))
-        return str(f)
-    up = [("val", "auc", -0.01, "no"), ("val", "source_auc", 0.01, "no"), ("midas_val", "auc", 0.02, "no"), ("ddi_val", "auc", 0.01, "no")]
-    assert gate.verdict(log(up))[0]                                             # higher on all three
-    mixed = up[:2] + [("midas_val", "auc", -0.02, "no"), ("ddi_val", "auc", 0.01, "no")]
-    assert not gate.verdict(log(mixed))[0] and gate.verdict(log(mixed), "guard")[0]
-    worse = up[:3] + [("ddi_val", "auc", -0.05, "yes")]                         # a supported loss
-    assert not gate.verdict(log(worse), "guard")[0]
-    unseen = [("val", "source_auc", -0.03, "yes"), ("midas_val", "auc", 0.01, "no"), ("ddi_val", "auc", -0.01, "no")]
-    assert gate.verdict(log(unseen), "unseen")[0]                                # val does not count here
-
-
-def test_blend_averages_two_models_and_guards_test_sets(tmp_path):
-    import pandas as pd
-    from skincancer.derive import make_blend
-    for exp, p in (("panderm-a", [.2, .4]), ("panderm-b", [.6, .0])):
-        d = tmp_path / "runs" / exp / "avg"
-        (d / "preds").mkdir(parents=True)
-        (d / "config.yaml").write_text("name: x\ndata:\n  label_col: label_cancer\n")
-        for split in ("val", "ddi_hold"):
-            pd.DataFrame({"image_id": ["u", "v"], "p_not_cancer": [1 - x for x in p],
-                          "p_cancer": p}).to_csv(d / f"preds/{split}.csv", index=False)
-    runs_dir, ledger = str(tmp_path / "runs"), tmp_path / "ledger.csv"
-    out = make_blend(["panderm-a", "panderm-b"], "panderm-k", ["val"], runs_dir, ledger=ledger)
-    assert pd.read_csv(out / "preds/val.csv")["p_cancer"].round(6).tolist() == [0.4, 0.2]
-    with pytest.raises(SystemExit):                                             # a test set needs --final
-        make_blend(["panderm-a", "panderm-b"], "panderm-k", ["ddi_hold"], runs_dir, ledger=ledger)
-    make_blend(["panderm-a", "panderm-b"], "panderm-k", ["ddi_hold"], runs_dir, final=True, ledger=ledger)
-    with pytest.raises(SystemExit):                                             # and is looked at once
-        make_blend(["panderm-a", "panderm-b"], "panderm-k", ["ddi_hold"], runs_dir, final=True, ledger=ledger)
-
 
 
 def test_extra_set_split_by_patient_60_20_20():

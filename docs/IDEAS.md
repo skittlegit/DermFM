@@ -10,6 +10,7 @@ Letters start again at PA on the 60 / 20 / 20 splits of 27 Nov 2026 (DECISIONS.m
 | PB | Partial fine-tuning: the top 4 blocks | Not kept (28 Nov): passed step 1, clearly lower on `ddi_hold` and `milk10k_test`; section 11 |
 | PC | Partial fine-tuning: the top 8 blocks | Not kept (28 Nov): passed step 1, clearly lower on `ddi_hold`; section 11 |
 | PD | Derm1M's training photos drawn half as often (the 60 / 20 / 20 split unchanged) | Dropped (1 Dec 2026): passed step 1; on test no gain on combined DDI or dark skin, supported drops on Derm1M and Derm7pt; section 14 |
+| PE | PanDerm's own fine-tuning recipe: batch 128, lr 5e-4, layer decay 0.65, drop path 0.2, mixup and CutMix, 50 epochs | Stopped by the user after 9 of 50 epochs of seed 0, no verdict (7 Dec 2026); section 16 |
 
 ## How to read the scores
 

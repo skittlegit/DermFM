@@ -1,6 +1,6 @@
 # Decisions
 
-The rules this project runs by. The code enforces them. Changing a rule means changing it here, in the code, and re-running whatever it touches. New decisions are added as numbered sections at the end, written before the run they govern.
+The rules this project runs by, and the record of every decision. The code enforces them. The repository and its model were named PanDerm (`panderm`) until 7 Dec 2026 (section 20). Changing a rule means changing it here, in the code, and re-running whatever it touches. New decisions are added as numbered sections at the end, written before the run they govern.
 
 **Contents**
 
@@ -19,6 +19,11 @@ The rules this project runs by. The code enforces them. Changing a rule means ch
 - [13. Two checks without training: the text-side blend and more test-time views (29 Nov 2026)](#13-two-checks-without-training-the-text-side-blend-and-more-test-time-views-29-nov-2026)
 - [14. Idea PD: Derm1M drawn half as often (29 Nov 2026)](#14-idea-pd-derm1m-drawn-half-as-often-29-nov-2026)
 - [15. A steadier operating threshold (1 Dec 2026)](#15-a-steadier-operating-threshold-1-dec-2026)
+- [16. Idea PE: PanDerm's own fine-tuning recipe (6 Dec 2026)](#16-idea-pe-panderms-own-fine-tuning-recipe-6-dec-2026)
+- [17. PanDerm is finished (7 Dec 2026)](#17-panderm-is-finished-7-dec-2026)
+- [18. Published DDI accuracies are not comparable (7 Dec 2026)](#18-published-ddi-accuracies-are-not-comparable-7-dec-2026)
+- [19. SkinNet-KD: moved to skittlegit/SkinNet (7 Dec 2026)](#19-skinnet-kd-moved-to-skittlegitskinnet-7-dec-2026)
+- [20. Renamed DermFM; the repository cut to the final model (7 Dec 2026)](#20-renamed-dermfm-the-repository-cut-to-the-final-model-7-dec-2026)
 
 ## 1. The task and the labels
 
@@ -340,3 +345,66 @@ Missed cancers / false alarms on the test sets at each threshold (%):
 
 **Decided by the user (1 Dec): C** ("yeah if you think this is better go ahead"). For a screening tool a missed cancer costs more than a false alarm, and A missed far more than the 10% aimed for on the hospitals that matter (MIDAS 18.6%, combined DDI 26.0%); C brings MIDAS to 11.2% and DDI to 20.0%. The cost: DermaCon-IN's everyday conditions flagged rise from 12.5% to 16.6%, and false alarms by 3 to 6 points on most test sets. C was chosen after the test sets were seen. Because a lower threshold trades the two errors the same way on every set, validation included, this is a choice of which error to prefer, not a fit to the test photos; it is recorded here so it is not mistaken for one.
 - **How:** `eval.op_splits: [midas_val, ddi_val, milk10k_val]` with `eval.op_weighting: per_set` (`metrics.sensitivity_threshold_per_set`, tested). The saved configs of `runs/panderm` and `checkpoints/panderm` carry the same two settings; `results/panderm/metrics.csv` was recomputed from the saved predictions, nothing scored again. Every later model uses C.
+
+## 16. Idea PE: PanDerm's own fine-tuning recipe (6 Dec 2026)
+
+**Asked for by the user (6 Dec):** "yeah do it", to the plan of one last training bet: the recipe of PanDerm's authors, seed 0 first. It was planned as idea PB on the old splits (25 Nov), put on hold for partial fine-tuning (section 11) and never run. Written before training.
+
+**What changes** (`configs/panderm-idea-e.yaml`; github.com/SiyuanYan1/PanDerm, `finetune_train.sh`):
+
+| Setting | Base model | Idea PE |
+| --- | --- | --- |
+| Batch | 32 | 128 (4 batches of 32 accumulated) |
+| Learning rate, top | 1e-4 | 5e-4 |
+| Layer decay | 0.86 | 0.65 |
+| Epochs | up to 23, early stopping | 50, no early stopping; the best epoch on `val` + `milk10k_val` kept |
+| Warm-up | 3 head-only + 2 | 10, no head-only epochs |
+| Drop path | 0 | 0.2 |
+| Mixup / CutMix | none | 0.8 / 1.0, on every batch, half the time each |
+
+- **What stays:** the data, the 60 / 20 / 20 split, the sampling (cancer and not cancer drawn equally inside each dataset), label smoothing 0.1, the augmentation, the threshold (section 15).
+- **Watched, not used:** `midas_val` and `ddi_val` are recorded every epoch in `history.csv` (`eval.watch_splits`); they never pick the epoch.
+- **Why it might help:** much stronger regularisation (drop path, mixing) and a steeper layer decay that keeps the lower blocks closer to the pretrained ones. **Why it might not:** training longer cost `midas_val` 0.059 on the old splits (idea PA, section 9), and the recipe was tuned on larger benchmarks.
+- **Seed 0 first** (about 8 hours): `bash scripts/queue.sh start e:unseen/0`. If it is below all three base seeds on both `midas_val` (0.875 to 0.897) and combined `ddi_val` (0.754 to 0.774), seeds 1 and 2 do not run. Otherwise they do (about 16 hours, `bash scripts/queue.sh start e:unseen`), and PE is judged by section 8 against `panderm` with step 1 rule `unseen`, as PD was. The dark-skin slice is reported and decides nothing (section 14).
+- **Stopped by the user (7 Dec), with no verdict:** "just stop it here we are not improving anyway". Seed 0 ran 9 of 50 epochs on 7 Dec (a first start on 6 Dec ran on the CPU because the laptop's GPU mode had switched the NVIDIA GPU off; it was stopped before its first epoch, and `scripts/queue.sh` now refuses to train without a CUDA GPU). Its single-view watch scores at epoch 8, `midas_val` 0.902 and `ddi_val` 0.781, are not comparable with the base model's (no test-time flips, no epoch chosen, one seed). No test set was scored; the ledger has no rows for it.
+
+## 17. PanDerm is finished (7 Dec 2026)
+
+**Decided by the user (7 Dec):** "just stop it here we are not improving anyway".
+
+- **The final model** is `panderm` as retrained on 28–29 Nov (section 12): DermFM-Zero fine-tuned on 16,325 photos, three seeds averaged, four flips at prediction, the threshold of section 15. Its scores are in the README and `results/panderm/metrics.csv`; its weights are in `checkpoints/panderm/`.
+- **What helped:** only more data of the kind the hard sets hold (DDI-2 and Derm1M, section 12). Every change of method was within the spread between seeds or worse: training longer (section 9), partial fine-tuning (section 11), the text-side blend and more test-time views (section 13), Derm1M drawn half as often (section 14). Idea PE (section 16) was stopped before a verdict.
+- **Known limits:** combined DDI 0.771 on test; at the threshold, 20% of DDI's and 11% of MIDAS's test cancers are missed; mycosis fungoides on dark skin, where 10 cancers per part are too few to measure a fix. No public set of biopsy-proven cancers on dark skin beyond DDI was found (6 Dec).
+- **Next:** distilling PanDerm into SkinNet, which was paused until PanDerm was finished (section 10). SkinNet is re-split 60 / 20 / 20 first. Nothing trains until the user says so.
+
+## 18. Published DDI accuracies are not comparable (7 Dec 2026)
+
+**Decided by the user (7 Dec):** "ok note this done we wont go with it". We do not rerun other papers' DDI protocols.
+
+- **What was checked.** The highest DDI figures found are accuracies, not AUCs: cgDDI 90.9% (Carrión and Norouzi, MICCAI 2026, arXiv 2607.12987) and PatchAlign 87.4% (MICCAI 2024, arXiv 2409.04975), DDI alone, cancer against not cancer, ViT-B/16. A "Bias-Aware Transfer Framework" quoted at 91.2% accuracy and 0.919 AUC was not found anywhere, and as described (trained and tested on ISIC and DDI together) it would not be a DDI score.
+- **Why they are not comparable.** PatchAlign's public code (github.com/aayushmanace/PatchAlign24, `train_PatchAlign_DDI_InDomain.py`, lines 286–306) splits DDI 80 / 20 with no validation part, scores the 20% after every epoch and keeps the epoch with the best accuracy on it; cgDDI adopts PatchAlign's protocol. The reported number is the best of many looks at about 131 test photos, where one photo is 0.76 points: optimistic by an unknown amount. Section 7 forbids exactly this.
+- **The cleanest published comparison** remains the DDI paper (Daneshjou et al., Science Advances 2022): models fine-tuned on DDI, epoch chosen on validation loss, 20 random 60 / 20 / 20 splits, AUC 0.72–0.74 on skin types I–II and 0.74–0.77 on V–VI. Ours on DDI's part of `ddi_hold`: 0.759 on all skin types, 0.697 on V–VI (10 cancers).
+- **Accuracy on DDI** says little about catching cancer: calling every photo benign scores 73.7% on DDI's part of `ddi_hold`. Ours is 71.4% at P(cancer) 0.5 and 60.2% at the threshold of section 15, which is set to miss fewer cancers.
+
+## 19. SkinNet-KD: moved to skittlegit/SkinNet (7 Dec 2026)
+
+The plan to distil the final model into SkinNet was first written here (commit de9f83e) and its code added (commit 2f8ed99). The same day, before any model trained with the teacher, the user moved it to SkinNet's repository: "the new skinnet which is getting distilled should be the baseline and fresh and it should have fresh naming scheme and everything", and SkinNet's repository, not this one, as its home. The plan, the code and the run started here (6 epochs of the control, then named `skinnet-labels`) went there; see its `DECISIONS.md`, section 19. Nothing of it stays here.
+
+- **Teacher's speed, measured here (7 Dec):** the final model's three seeds score 59 photos a second together on the laptop's RTX 4060 and use 2.1 GB of its 8.
+
+## 20. Renamed DermFM; the repository cut to the final model (7 Dec 2026)
+
+**Decided by the user (7 Dec):** "renaming PanDerm to DermFM will be better", for the repository, its folder and the model; and "most of it was discarded anyway so itll be better if we record everything but keep it barebone so we remove all unnesary stuff".
+
+**The rename.** The repository is skittlegit/DermFM (GitHub redirects the old address) and the model `dermfm`: config `configs/dermfm.yaml`, `runs/dermfm/`, `checkpoints/dermfm/`, `results/dermfm/`, and its rows in `runs/final_ledger.csv`. Sections 1 to 19 keep the old name, `panderm`, as written at the time. The ViT's code names (`panderm_large`, `models/panderm.py`) stay: the network is PanDerm's. The discarded ideas' ledger rows keep their names (`panderm-idea-<letter>`), as do the earlier ledgers.
+
+**Kept:** the final model and what builds and scores it: the data pipeline and tables, training (head-only epochs, layer decay, early stopping), prediction and the ledger, the seed average, evaluation and the threshold, `scripts/train_base.sh`, their tests, the weights, runs and metrics; this file, `docs/IDEAS.md`, `docs/DATA_PLAN.md` and `docs/LABEL_MAP_REVIEW.md` as the record.
+
+**Removed** (copied first to `backups/panderm-before-dermfm-cleanup-2026-12-07/` beside the repositories, with a bundle of the full git history; in git at tag `panderm-before-cleanup`):
+- the configs of ideas PA, PB, PC and PE, and PE's run (4.6 GB; section 16);
+- the runs of the checks of section 13 (`tta_check`, `zeroshot`) and the queue's log;
+- code only the discarded ideas used: partial fine-tuning (section 11), mixup and CutMix, drop path and gradient accumulation (section 16), the weight average, colour shifts in augmentation, the blend of two models (section 13);
+- the idea machinery, since no more ideas will train here: the queue, step 1 and its rule, step 2, the paired comparison and checkpoint adoption (section 8), and `docs/CHECKPOINTS.md`;
+- the SkinNet code (section 19).
+
+Sections 8 and 9 still describe how ideas were judged and recorded; the scripts they name are in the tag and the backup.

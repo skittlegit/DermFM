@@ -1,6 +1,6 @@
 """Metrics with CIs for one experiment, from its prediction files only.
 
-    python -m skincancer.evaluate --exp panderm
+    python -m skincancer.evaluate --exp dermfm
 
 Reads runs/<exp>/avg/preds/<split>.csv if the seed average exists, else runs/<exp>/s*/preds/<split>.csv;
 writes results/<exp>/metrics.csv (skincancer/paths.py) in long

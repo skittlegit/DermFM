@@ -96,7 +96,7 @@ def make_loader(df: pd.DataFrame, cfg: dict, train: bool, seed: int = 0, drop_la
     replacement), instead of one pass over every image."""
     d = cfg["data"]
     norm = d.get("norm", "imagenet")   # "half" for DermFM-Zero
-    tf = (train_transform(d["img_size"], d.get("colour_aug", False), norm) if train
+    tf = (train_transform(d["img_size"], norm) if train
           else eval_transform(d["img_size"], d["resize_short"], norm))
     ds = SkinDataset(df, image_loader(cfg), tf, classes_of(cfg), d["label_col"])
     g = torch.Generator().manual_seed(seed)
@@ -126,9 +126,7 @@ def build_model(cfg: dict, init_weights: bool = True) -> Classifier:
     if weights not in allowed.get(arch, ()):
         raise ValueError(f"model.weights {weights!r} does not go with model.arch {arch!r}")
     model = Classifier(len(classes_of(cfg)), m["drop"], arch=arch, pretrained=init_weights and weights != "none",
-                       img_size=cfg["data"]["img_size"], drop_path=m.get("drop_path", 0.0))
-    if m.get("train_blocks") is not None:   # partial fine-tuning: only the top k blocks train (section 11)
-        model.backbone.train_only_top(int(m["train_blocks"]))
+                       img_size=cfg["data"]["img_size"])
     if m.get("grad_checkpointing"):   # the same numbers for less GPU memory and more time
         model.backbone.net.set_grad_checkpointing(True)
     return model

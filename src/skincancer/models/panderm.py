@@ -1,4 +1,4 @@
-"""PanDerm's ViT encoder with DermFM-Zero's weights, the base model
+"""PanDerm's ViT encoder with DermFM-Zero's weights, the base of the model `dermfm`
 (DECISIONS.md, section 4).
 
 DermFM-Zero (Yan et al., arXiv 2602.10624, 2026; hf redlessone/DermFM-Zero, gated, CC BY-NC-ND 4.0)
@@ -21,10 +21,7 @@ class PanDermViT(nn.Module):
     pretrained=False builds it with random weights (used when a saved best.pt is loaded next).
     size "tiny" is a 4-block, 64-wide ViT with random weights, which the tests train in seconds."""
 
-    def __init__(self, pretrained: bool = False, path: str | None = None, img_size: int = 224, size: str = "large",
-                 drop_path: float = 0.0):
-        """drop_path: stochastic depth, each block skipped at random in training with a rate rising
-        to this at the last block (PanDerm's own fine-tuning uses 0.2)."""
+    def __init__(self, pretrained: bool = False, path: str | None = None, img_size: int = 224, size: str = "large"):
         super().__init__()
         import timm
         import torch
@@ -36,7 +33,7 @@ class PanDermViT(nn.Module):
         path = path or DERMFM_ZERO_WEIGHTS
         self.net = timm.create_model("beit_large_patch16_224", pretrained=False, num_classes=0, global_pool="token",
                                      use_abs_pos_emb=True, use_rel_pos_bias=False, use_shared_rel_pos_bias=False,
-                                     init_values=0.1, img_size=img_size, drop_path_rate=drop_path, **shape)
+                                     init_values=0.1, img_size=img_size, **shape)
         if pretrained:
             sd = torch.load(path, map_location="cpu", weights_only=True)
             if img_size != 224:
@@ -48,18 +45,6 @@ class PanDermViT(nn.Module):
                 raise ValueError(f"DermFM-Zero weights do not fit: missing {missing}, unexpected {unexpected}")
         self.net.pos_embed.requires_grad_(False)
         self.num_features = self.net.num_features
-
-    def train_only_top(self, k: int) -> None:
-        """Partial fine-tuning (DECISIONS.md, section 11): freeze the patch embedding, the class
-        token and every block but the top k; those k blocks and the final norm stay trainable.
-        No frozen tensor needs a gradient, so autograd keeps no activations below block depth - k."""
-        depth = len(self.net.blocks)
-        if not 0 <= k <= depth:
-            raise ValueError(f"model.train_blocks must be 0 to {depth}, not {k}")
-        for name, p in self.net.named_parameters():
-            top = name.startswith("norm.") or (name.startswith("blocks.") and int(name.split(".")[1]) >= depth - k)
-            if not top:
-                p.requires_grad_(False)
 
     def forward(self, x):
         return self.net(x)

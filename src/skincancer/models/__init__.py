@@ -1,7 +1,7 @@
-"""PanDerm's ViT behind one classifier head.
+"""DermFM-Zero's ViT behind one classifier head.
 
 - `model.arch: panderm_large` (models/panderm.py): PanDerm's ViT-L/16, `model.weights: dermfm_zero`
-  for DermFM-Zero's weights, the base model (DECISIONS.md, section 4).
+  for DermFM-Zero's weights, the base of the model `dermfm` (DECISIONS.md, section 4).
 - `model.arch: panderm_tiny`: a 4-block ViT with random weights, for the tests.
 """
 from __future__ import annotations
@@ -19,11 +19,11 @@ class Classifier(nn.Module):
     """The ViT, dropout and one linear layer. pretrained loads DermFM-Zero's weights."""
 
     def __init__(self, num_classes: int, drop: float = 0.3, arch: str = "panderm_large", pretrained: bool = False,
-                 img_size: int = 224, drop_path: float = 0.0):
+                 img_size: int = 224):
         super().__init__()
         if arch not in ARCHS:
             raise ValueError(f"unknown model.arch {arch!r}")
-        self.backbone = PanDermViT(pretrained, img_size=img_size, size=ARCHS[arch], drop_path=drop_path)
+        self.backbone = PanDermViT(pretrained, img_size=img_size, size=ARCHS[arch])
         self.dim = self.backbone.num_features
         self.head = nn.Sequential(nn.Dropout(drop), nn.Linear(self.dim, num_classes))
 

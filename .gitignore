@@ -6,16 +6,14 @@ data/raw/
 data/cache/
 runs/*
 !runs/final_ledger.csv
-# the test-set looks taken under the splits before DECISIONS.md, section 10
+# the test-set looks taken under earlier splits and data (DECISIONS.md, sections 10 and 12)
 !runs/final_ledger_old_splits.csv
-# results: local, except each kept model's summary table (numbers only, no images or per-photo data)
+!runs/final_ledger_before_ddi2.csv
+# results: local, except the final model's summary table (numbers only, no images or per-photo data)
 results/*
-!results/panderm/
-!results/panderm-c[0-9]*/
-results/panderm/*
-results/panderm-c[0-9]*/*
-!results/panderm/metrics.csv
-!results/panderm-c[0-9]*/metrics.csv
+!results/dermfm/
+results/dermfm/*
+!results/dermfm/metrics.csv
 checkpoints/
 *.pt
 *.npz

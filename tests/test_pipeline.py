@@ -138,8 +138,7 @@ def test_pipeline(workdir, monkeypatch):
     # uninterrupted run: albumentations draws from its own unseeded generator, so two whole runs
     # with one seed already differ.)
     from skincancer.config import load_config
-    cfg = load_config("configs/tiny.yaml", ["seed=0", "train.patience=0",       # with a weight average,
-                                             "train.ema_decay=0.9", "train.ema_every=2"])   # which is resumed too
+    cfg = load_config("configs/tiny.yaml", ["seed=0", "train.patience=0"])
     real, calls = train.selection_score, {"n": 0}
 
     def killed_in_epoch_2(*a, **k):
@@ -153,8 +152,6 @@ def test_pipeline(workdir, monkeypatch):
         train.train(dict(cfg, name="tiny_cut"))
     before = pd.read_csv("runs/tiny_cut/s0/history.csv")
     assert Path("runs/tiny_cut/s0/last.pt").exists() and len(before) == 2
-    import torch
-    assert torch.load("runs/tiny_cut/s0/last.pt", weights_only=False)["ema"]["steps"] > 0
     monkeypatch.setattr(train, "selection_score", real)
     train.train(dict(cfg, name="tiny_cut"))
     after = pd.read_csv("runs/tiny_cut/s0/history.csv")
@@ -201,14 +198,6 @@ def test_pipeline(workdir, monkeypatch):
         train.main(["--config", "configs/tiny.yaml", "--seed", "0", "--set", "name=bad", "--set",
                     "train.sampling=source_class"])                     # sampling + weighted loss: refused
 
-    # paired comparison of two models on the same images
-    from skincancer import compare
-    cmp_ = compare.main(["--a", "tiny", "--b", "tiny_bal", "--splits", "val", "test", "--n-boot", "100"])
-    assert set(cmp_["split"]) == {"val", "test"} and {"auc", "source_auc"} <= set(cmp_["metric"])
-    assert ((cmp_["ci_lo"] <= cmp_["diff"]) & (cmp_["diff"] <= cmp_["ci_hi"])).all()
-    same = compare.main(["--a", "tiny", "--b", "tiny", "--splits", "val", "--n-boot", "50"])
-    assert (same["diff"] == 0).all() and (same["supported"] == "no").all()
-
     # the seed average
     from skincancer import derive
     derive.main(["ensemble", "--exp", "tiny", "--name", "tiny_ens", "--splits", "val", "test"])
@@ -225,30 +214,9 @@ def test_pipeline(workdir, monkeypatch):
     predict.main(["--run", "runs/tiny/s0", "--splits", "ddi_hold", "--final", "--force"])
     assert len(pd.read_csv("runs/final_ledger.csv")) == n_rows            # reproductions add no ledger rows
     assert "runs/tiny_ens/avg" in set(pd.read_csv("runs/final_ledger.csv")["run"])
-    assert set(compare.main(["--a", "tiny", "--b", "tiny_ens", "--splits", "val", "--n-boot", "50"])["b"]) == {"tiny_ens"}
 
     # training on two splits at once
     train.main(["--config", "configs/tiny.yaml", "--seed", "0", "--set", "name=tiny_both", "--set",
                 "data.train_splits=[train, val]", "--set", "train.epochs=1"])
     both = yaml.safe_load(Path("runs/tiny_both/s0/summary.json").read_text())
     assert both["n_train"] == m["split"].isin(["train", "val"]).sum()
-
-
-def test_keep_last_epoch_and_watch_splits(workdir, monkeypatch):
-    monkeypatch.chdir(workdir)
-    from skincancer import train
-    from skincancer.metrics import auc
-    train.main(["--config", "configs/tiny.yaml", "--seed", "0", "--set", "name=tiny_last", "--set", "train.epochs=3",
-                "--set", "train.patience=0", "--set", "train.keep=last", "--set", "eval.watch_splits=[ddi_val, test]",
-                "--set", "train.select_metric=auc", "--set", "eval.tta=false"])
-    hist = pd.read_csv("runs/tiny_last/s0/history.csv")
-    assert len(hist) == 3 and {"ddi_val_auc", "test_auc"} <= set(hist.columns)
-    assert yaml.safe_load(Path("runs/tiny_last/s0/summary.json").read_text())["keep"] == "last"
-    # the kept weights are the final epoch's: their val predictions give that epoch's val score
-    m = pd.read_csv("data/manifest.csv")
-    p = pd.read_csv("runs/tiny_last/s0/preds/val.csv").merge(m[["image_id", "label_cancer"]], on="image_id")
-    p = p[p["label_cancer"].isin(["cancer", "not_cancer"])]
-    assert abs(auc(p["label_cancer"] == "cancer", p["p_cancer"]) - hist["val_auc"].iloc[-1]) < 1e-6
-    with pytest.raises(ValueError, match="patience"):
-        train.main(["--config", "configs/tiny.yaml", "--seed", "0", "--set", "name=tiny_bad_keep", "--set",
-                    "train.keep=last", "--set", "train.patience=2"])

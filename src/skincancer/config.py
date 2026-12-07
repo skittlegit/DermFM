@@ -48,7 +48,7 @@ def _fill(template: str, cfg: dict) -> str:
 
 def load_config(path: str | Path, overrides: list[str] | tuple = ()) -> dict:
     """Load a config, apply `key.sub=value` overrides, then fill `{key}` templates in `name`
-    (e.g. name: panderm_ld{train.layer_decay})."""
+    (e.g. name: dermfm_ld{train.layer_decay})."""
     cfg = _load(Path(path))
     for item in overrides:
         key, _, raw = item.partition("=")
