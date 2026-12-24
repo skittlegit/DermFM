@@ -53,7 +53,7 @@ What was tried, in order. Only more data of the kind the hard sets hold helped; 
 | 6–7 Dec | PanDerm's own fine-tuning recipe (PE; section 16) | stopped by the user after 9 of 50 epochs |
 | 7 Dec | Finished (section 17); published DDI accuracies checked (section 18); renamed DermFM and cut to the final model (section 20) | |
 
-The code, configs and runs of the ideas that were not kept are in git history (tag `panderm-before-cleanup`) and in the backup folder `backups/panderm-before-dermfm-cleanup-2026-12-07/`.
+The code, configs and runs of the ideas that were not kept are not in this repository's git history, which was trimmed on 24 Dec 2026 to the steps that led to the final model. They are in the backup folder `backups/panderm-before-dermfm-cleanup-2026-12-07/`.
 
 ## Setup
 

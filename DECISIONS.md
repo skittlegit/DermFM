@@ -134,7 +134,7 @@ The base model is `panderm` (`configs/panderm.yaml`). Every idea starts from its
 
 - Test-only sets are never scored during training: `ddi_hold`, `midas_test`, `dermacon_test`, `dermacon_other`, `derm1m_test` and every `ext_*` set.
 - `predict --final` scores them, and `derive … --final` averages them. Each look is recorded in `runs/final_ledger.csv`, one row per run and set, and a second look is refused.
-- The ledger starts on 25 Nov 2026 with the base model's 40 rows. These test sets were also scored by earlier models, so they are not untouched. That first series' decisions, docs, configs and ledger were in `archive/panderm-v1/` until 26 Nov 2026; they are in git history (commit `e9ec735`) and, on this machine, in `skincancer/backups/panderm-archive-v1/`.
+- The ledger starts on 25 Nov 2026 with the base model's 40 rows. These test sets were also scored by earlier models, so they are not untouched. That first series' decisions, docs, configs and ledger were in `archive/panderm-v1/` until 26 Nov 2026; they are on this machine in `skincancer/backups/panderm-archive-v1/`. Commit ids in the ledgers are from before the git history was trimmed on 24 Dec 2026 (section 20).
 
 ## 8. How an idea is run and judged
 
@@ -160,7 +160,7 @@ Each idea gets a letter (PA, PB, …), a config `configs/panderm-idea-<letter>.y
 **Decided by the user (26 Nov).**
 - When an idea is discarded, its result is written up here and in [docs/IDEAS.md](docs/IDEAS.md) and reported to the user. Once the user has seen it, its config, runs and results are deleted. Its ledger rows always stay.
 - Code that only served deleted or discarded experiments is removed as well.
-- The ideas of the splits before section 10, and the code removed for them, are recorded outside the repository, on this machine in `skincancer/backups/panderm-old-splits-2026-11-27/OLD_IDEAS.md` (the user, 27 Nov), and in git history.
+- The ideas of the splits before section 10, and the code removed for them, are recorded outside the repository, on this machine in `skincancer/backups/panderm-old-splits-2026-11-27/OLD_IDEAS.md` (the user, 27 Nov).
 
 ## 10. Every dataset trained on is split 60 / 20 / 20 (27 Nov 2026)
 
@@ -388,7 +388,7 @@ Missed cancers / false alarms on the test sets at each threshold (%):
 
 ## 19. SkinNet-KD: moved to skittlegit/SkinNet (7 Dec 2026)
 
-The plan to distil the final model into SkinNet was first written here (commit de9f83e) and its code added (commit 2f8ed99). The same day, before any model trained with the teacher, the user moved it to SkinNet's repository: "the new skinnet which is getting distilled should be the baseline and fresh and it should have fresh naming scheme and everything", and SkinNet's repository, not this one, as its home. The plan, the code and the run started here (6 epochs of the control, then named `skinnet-labels`) went there; see its `DECISIONS.md`, section 19. Nothing of it stays here.
+The plan to distil the final model into SkinNet was first written here and its code added. The same day, before any model trained with the teacher, the user moved it to SkinNet's repository: "the new skinnet which is getting distilled should be the baseline and fresh and it should have fresh naming scheme and everything", and SkinNet's repository, not this one, as its home. The plan, the code and the run started here (6 epochs of the control, then named `skinnet-labels`) went there; see its `DECISIONS.md`, section 19. Nothing of it stays here.
 
 - **Teacher's speed, measured here (7 Dec):** the final model's three seeds score 59 photos a second together on the laptop's RTX 4060 and use 2.1 GB of its 8.
 
@@ -400,11 +400,11 @@ The plan to distil the final model into SkinNet was first written here (commit d
 
 **Kept:** the final model and what builds and scores it: the data pipeline and tables, training (head-only epochs, layer decay, early stopping), prediction and the ledger, the seed average, evaluation and the threshold, `scripts/train_base.sh`, their tests, the weights, runs and metrics; this file, `docs/IDEAS.md`, `docs/DATA_PLAN.md` and `docs/LABEL_MAP_REVIEW.md` as the record.
 
-**Removed** (copied first to `backups/panderm-before-dermfm-cleanup-2026-12-07/` beside the repositories, with a bundle of the full git history; in git at tag `panderm-before-cleanup`):
+**Removed** (copied first to `backups/panderm-before-dermfm-cleanup-2026-12-07/` beside the repositories, with a bundle of the full git history up to then; the repository's own history was trimmed on 24 Dec 2026 to the steps that led to the final model):
 - the configs of ideas PA, PB, PC and PE, and PE's run (4.6 GB; section 16);
 - the runs of the checks of section 13 (`tta_check`, `zeroshot`) and the queue's log;
 - code only the discarded ideas used: partial fine-tuning (section 11), mixup and CutMix, drop path and gradient accumulation (section 16), the weight average, colour shifts in augmentation, the blend of two models (section 13);
 - the idea machinery, since no more ideas will train here: the queue, step 1 and its rule, step 2, the paired comparison and checkpoint adoption (section 8), and `docs/CHECKPOINTS.md`;
 - the SkinNet code (section 19).
 
-Sections 8 and 9 still describe how ideas were judged and recorded; the scripts they name are in the tag and the backup.
+Sections 8 and 9 still describe how ideas were judged and recorded; the scripts they name are in the backup.
